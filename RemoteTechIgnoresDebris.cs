@@ -18,7 +18,7 @@ using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 
-[assembly: KSPAssembly("DETweaks", 1, 1)]
+[assembly: KSPAssembly("DETweaks", 1, 2)]
 
 namespace DETweaks
 {
