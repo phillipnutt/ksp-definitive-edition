@@ -40,6 +40,7 @@ namespace DETweaks
             PatchMechJeb(harmony);
             PatchKerbalEngineer(harmony);
             KrashPlacement.Patch(harmony);
+            KrashSetDown.Patch(harmony);
         }
 
         // KRASH's public API (README4Modders.txt): APIManager.ApiInstance.simAPI.simulationActive().
