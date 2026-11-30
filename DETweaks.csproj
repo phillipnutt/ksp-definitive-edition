@@ -32,6 +32,7 @@
     <Compile Include="RemoteTechIgnoresDebris.cs" />
     <Compile Include="StockToolbar.cs" />
     <Compile Include="KrashSim.cs" />
+    <Compile Include="KrashPlacement.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- Install into the pack after a successful build (skip with /p:SkipInstall=true, e.g. while KSP is running). -->
