@@ -9,6 +9,9 @@
 //   Flown once (all five load together, so RemoteTech fills in their antennas), then checked loaded, in flight:
 //     three omnis send 3x one; the unaimed dish adds nothing, aimed at KSC it adds its 4; sending power adds up too;
 //     the relayed ship is held to the slow relay's speed; with the patch switched off, Kerbalism's own numbers.
+//   Then errors during play (fix of 12-03): an error in DETweaks' step (made on purpose) keeps Kerbalism's numbers for
+//     each update it lasts, the patch stays on, and the sum is back on the first update after; the first error is logged
+//     once in full, later ones only counted.
 //   Then checked unloaded, at the Space Center: the same sums from the saved ships.
 // Output: <KSP>/AddAntCheck/results.log and *.png. Ends with [ADDANT-CHECK-DONE] and quits KSP.
 using System;
@@ -62,6 +65,7 @@ public class AddAntCheck : MonoBehaviour
         W("DETweaks lines in the log: " + string.Join(" / ", detweaks.ToArray()));
         W("Errors and exceptions logged during the check: " + errors.Count);
         foreach (string e in errors.Take(60)) W("  " + e);
+        Check(errors.Count == 0, "no errors or exceptions during the check");
         W($"[ADDANT-CHECK-DONE] {pass} pass, {fail} fail");
         yield return new WaitForSeconds(2f);
         Application.Quit();
@@ -289,6 +293,61 @@ public class AddAntCheck : MonoBehaviour
         DETweaks.AdditiveAntennas.Enabled = true;
         yield return new WaitForSeconds(6f);
         Check(Near(Read(three).Base, 0.006 * tf), "back on: three omnis add up again");
+
+        // ---- Errors during play (fix of 12-03): an update that errors keeps Kerbalism's own numbers, the next adds up ----
+        // (Before the fix, one error switched the sums off until KSP restarted.) Kerbalism works out a ship's base speed
+        // afresh every update, so reading the sums again after an error proves the later updates were summed.
+        const BindingFlags ps = BindingFlags.NonPublic | BindingFlags.Static;
+        FieldInfo errField = typeof(DETweaks.AdditiveAntennas).GetField("errors", ps);
+        FieldInfo pathField = typeof(DETweaks.AdditiveAntennas).GetField("controlPath", ps);
+        int Errs() => errField == null ? -1 : (int)errField.GetValue(null);
+        Check(errField != null && pathField != null && Errs() == 0, $"no antenna errors before the error test ({Errs()})");
+
+        // An error in DETweaks' step (test only: its handle on RemoteTech's GetControlPath taken away), while Kerbalism's
+        // own work is fine: every update during it must show Kerbalism's own number, and the sum must come back on the first
+        // update after. (Making RemoteTech itself fail, as on Phil's game, was tried on 12-03 and doesn't work: an emptied
+        // RemoteTech record makes Kerbalism's own UpdateTransmitters throw first, so DETweaks' step never runs.)
+        object savedPath = pathField?.GetValue(null);
+        int e2 = Errs();
+        pathField?.SetValue(null, null);
+        W("Test only: DETweaks' handle on RemoteTech's GetControlPath taken away");
+        Reading c3 = null;
+        float tc = Time.realtimeSinceStartup;
+        while (Time.realtimeSinceStartup - tc < 30)
+        {
+            yield return new WaitForSeconds(1f);
+            c3 = Read(three);
+            if (Near(c3.Base, 0.002 * tf) && Errs() > e2) break;
+        }
+        W("During the error: " + c3);
+        Check(Errs() > e2 && Near(c3.Base, 0.002 * tf) && c3.Linked && c3.Rate > 0 && DETweaks.AdditiveAntennas.Enabled,
+            $"during an error each update keeps Kerbalism's own number: zz Three base {c3.Base * 1000:0.###} kB/s, rate {c3.Rate * 1000:0.####} ({Errs() - e2} errors counted)");
+        yield return Telemetry(three, "flight-telemetry-three-omnis-during-error");
+        pathField?.SetValue(null, savedPath);
+        W("Handle put back");
+        Reading d3 = null;
+        float td = Time.realtimeSinceStartup;
+        while (Time.realtimeSinceStartup - td < 30)
+        {
+            yield return new WaitForSeconds(0.5f);
+            d3 = Read(three);
+            if (Near(d3.Base, 0.006 * tf)) break;
+        }
+        W($"After the error, {Time.realtimeSinceStartup - td:0.#}s: " + d3);
+        Check(Near(d3.Base, 0.006 * tf) && Near(d3.Rate, 3 * Read(one).Rate, 0.02), $"and adds up again right after: zz Three base {d3.Base * 1000:0.###}, rate {d3.Rate * 1000:0.####} kB/s");
+        yield return Telemetry(three, "flight-telemetry-three-omnis-after-error");
+
+        // The log: the first error in full, once; after that only the count at 10, 100, 1000...; never "off for the session".
+        string[] first = detweaks.Where(l => l.Contains("Later errors are only counted")).ToArray();
+        string[] counts = detweaks.Where(l => l.Contains("errors so far this session")).ToArray();
+        int expectCounts = 0;
+        for (long n = 10; n <= Errs(); n *= 10) expectCounts++;
+        W($"DETweaks errors counted: {Errs()}; first-error lines {first.Length}; count lines {counts.Length} ({string.Join(" / ", counts)})");
+        if (first.Length > 0) W("First error as logged: " + first[0].Substring(0, Math.Min(first[0].Length, 900)).Replace('\n', '|'));
+        Check(first.Length == 1 && first[0].Contains("NullReferenceException") && first[0].Contains("AdditiveAntennas.LinkInterfaces"),
+            "the first error is logged once, with its stack (the NullReferenceException made above, in AdditiveAntennas.LinkInterfaces)");
+        Check(counts.Length == expectCounts && !detweaks.Any(l => l.Contains("any more this session")),
+            $"later errors only as a count ({counts.Length} count lines for {Errs()} errors), and the sums never switched off for the session");
 
         // ---- Unloaded, at the Space Center ----
         GamePersistence.SaveGame("persistent", SaveName, SaveMode.OVERWRITE);
