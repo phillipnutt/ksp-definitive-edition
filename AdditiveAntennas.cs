@@ -22,9 +22,12 @@
 // DE_ADDITIVE_ANTENNAS node, read once at the main menu: enabled = True.
 // Without it (or with False), nothing is patched.
 //
-// Everything is found by name. If anything is missing, this logs one line and does
-// nothing; if it ever throws, it logs once and leaves Kerbalism's numbers alone
-// from then on.
+// Everything is found by name at the main menu. If anything is missing there, this
+// logs one line and patches nothing for the session.
+// An error during play (RemoteTech can throw for a moment while a ship loads or
+// unloads) leaves Kerbalism's own numbers for that one update, and the next update
+// tries again. The first such error is logged with its stack; after that only a
+// count, at 10, 100, 1000 and so on.
 
 using System;
 using System.Collections;
@@ -40,7 +43,8 @@ namespace DETweaks
         // Patched and switched on. The in-game check turns it off and on to compare with Kerbalism's own numbers.
         public static bool Enabled;
 
-        static bool broken;
+        // Errors during play this session, and the count at which the next one is logged.
+        static int errors, nextLogged = 10;
         static FieldInfo handlerVd, baseRate, connEc, connEcIdle, ecFactor, transmitFactor;
         static PropertyInfo vdVessel, prefsInstance, rtInstance, rtNetwork, netGraph, satGuid;
         static MethodInfo controlPath;
@@ -103,7 +107,7 @@ namespace DETweaks
         // After Kerbalism's UpdateTransmitters. __0 is the ConnectionInfo it just filled in.
         static void SumLinkAntennas(object __instance, object __0)
         {
-            if (!Enabled || broken || __0 == null) return;
+            if (!Enabled || __0 == null) return;
             try
             {
                 Vessel v = vdVessel.GetValue(handlerVd.GetValue(__instance), null) as Vessel;
@@ -120,15 +124,24 @@ namespace DETweaks
                 }
                 if (rate <= 0.0) return;   // only passive or inactive antennas in the link: Kerbalism's own number stays
 
+                // Everything is worked out before anything is written, so an error leaves Kerbalism's numbers whole.
                 object prefs = prefsInstance.GetValue(null, null);
                 double factor = prefs == null ? 1.0 : (float)transmitFactor.GetValue(prefs);
+                double ec = (sendEc + (double)connEcIdle.GetValue(__0)) * (double)ecFactor.GetValue(null);
                 baseRate.SetValue(__instance, rate * factor);
-                connEc.SetValue(__0, (sendEc + (double)connEcIdle.GetValue(__0)) * (double)ecFactor.GetValue(null));
+                connEc.SetValue(__0, ec);
             }
             catch (Exception e)
             {
-                broken = true;
-                Debug.Log("[DETweaks] Antennas don't add up any more this session, Kerbalism's own send speed stays: " + e);
+                // Kerbalism's own numbers stay for this update; the next update tries again.
+                errors++;
+                if (errors == 1)
+                    Debug.Log("[DETweaks] Antennas: an error, so this update keeps Kerbalism's own send speed; the next update tries again. Later errors are only counted. " + e);
+                else if (errors == nextLogged)
+                {
+                    nextLogged = nextLogged > int.MaxValue / 10 ? int.MaxValue : nextLogged * 10;
+                    Debug.Log("[DETweaks] Antennas: " + errors + " errors so far this session; each kept Kerbalism's own send speed for that update.");
+                }
             }
         }
 
