@@ -35,6 +35,7 @@
     <Compile Include="KrashPlacement.cs" />
     <Compile Include="KrashSetDown.cs" />
     <Compile Include="AdditiveAntennas.cs" />
+    <Compile Include="ScannerPauses.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- Install into the pack after a successful build (skip with /p:SkipInstall=true, e.g. while KSP is running). -->
