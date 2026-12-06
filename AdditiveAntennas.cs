@@ -14,6 +14,9 @@
 // before: signal strength, the slowest link on a relay chain, storms, power, its
 // antenna speed setting.
 //
+// With FastestRoute on (Settings/FastestRoute.cfg), the science speed then follows the fastest route home instead,
+// with these sums as each hop's speed (FastestRoute.cs).
+//
 // Passive antennas (probe cores' built-in ones) send nothing in Kerbalism, so they
 // count for nothing here either. If the link has no active antenna in it,
 // Kerbalism's own number stays.
@@ -42,6 +45,8 @@ namespace DETweaks
     {
         // Patched and switched on. The in-game check turns it off and on to compare with Kerbalism's own numbers.
         public static bool Enabled;
+        // Patched this session (FastestRoute builds on it).
+        public static bool Patched;
 
         // Errors during play this session, and the count at which the next one is logged.
         static int errors, nextLogged = 10;
@@ -100,7 +105,7 @@ namespace DETweaks
             }
             new Harmony("DefinitiveEdition.AdditiveAntennas")
                 .Patch(update, postfix: new HarmonyMethod(typeof(AdditiveAntennas), nameof(SumLinkAntennas)));
-            Enabled = true;
+            Enabled = Patched = true;
             Debug.Log("[DETweaks] Kerbalism + RemoteTech: a ship sends at the sum of the antennas in its link.");
         }
 
@@ -165,7 +170,7 @@ namespace DETweaks
         // An active (non-passive) RemoteTech antenna's packet size, interval and cost, as Kerbalism reads them:
         // a loaded ship's own module, or an unloaded ship's saved state with its part's prefab values.
         // known is false for an antenna type this doesn't recognise.
-        static bool Transmitter(object antenna, out float size, out float interval, out float cost, out bool known)
+        internal static bool Transmitter(object antenna, out float size, out float interval, out float cost, out bool known)
         {
             size = interval = cost = 0f;
             known = true;
