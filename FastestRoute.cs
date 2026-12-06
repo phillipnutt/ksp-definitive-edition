@@ -265,6 +265,19 @@ namespace DETweaks
             return r;
         }
 
+        // For the map (MapNetworks): the science speed of RemoteTech's link from one ship to another, MB/s, as a hop of a
+        // route (from the latest search, redone at most every half second). False if no route would use that link.
+        public static bool LinkSpeed(Guid from, Guid to, out double rate)
+        {
+            rate = 0.0;
+            if (!Enabled) return false;
+            if (Time.realtimeSinceStartup - builtAt > 0.5f || builtAt < 0f) Build();
+            if (!outEdges.TryGetValue(from, out List<Edge> list)) return false;
+            foreach (Edge e in list)
+                if (e.To == to) { rate = e.Rate; return true; }
+            return false;
+        }
+
         // Every link RemoteTech would route over, with its speed as a hop; then the best route speed of every ship.
         static void Build()
         {
