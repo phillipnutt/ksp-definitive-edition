@@ -27,6 +27,12 @@
 // Everything is found by name at the main menu; if anything is missing, this logs one line and patches nothing. An
 // error during play logs once (with its stack) and both rules step aside until KSP restarts: CC's own numbers come
 // back. Nothing in a save changes; coverage updates itself as CC re-checks each spot.
+//
+// Nothing in RemoteTech is read at the main menu, only looked up. RemoteTech reads a save's RemoteTech_Settings.cfg
+// the first time anything asks for its settings after a save is loaded; asked at the main menu, it settles on its
+// defaults and later saves them over the save's file. (1.6 read NetworkManager.ActiveVesselGuid there, whose
+// first read asks for the settings: that reset Root to Standard.) Both rules read RemoteTech only while CC checks
+// a spot in a loaded game, when RemoteTech is already running on the save's own settings.
 
 using System;
 using System.Linq;
@@ -48,7 +54,9 @@ namespace DETweaks
         const double FallbackOmni = 2.5e6;    // Communotron 16 under RemoteTech's own configs
         static Type fakeSatellite;            // CC's test probe
         static PropertyInfo antennaTarget;    // RemoteTech IAntenna.Target (Guid)
-        static Guid activeVesselGuid;         // RemoteTech NetworkManager.ActiveVesselGuid: a dish aimed at "Active Vessel"
+        static FieldInfo activeVesselField;   // RemoteTech NetworkManager.ActiveVesselGuid: a dish aimed at "Active Vessel"
+        static Guid activeVesselGuid;         // its value, read the first time a dish faces CC's test probe in a game
+        static bool haveActiveVesselGuid;
         static PropertyInfo settingsInstance; // RemoteTech RTSettings.Instance
         static FieldInfo rangeModelType;      // Settings.RangeModelType (Root = 1)
         static FieldInfo rangeMultiplier;     // Settings.RangeMultiplier
@@ -74,19 +82,18 @@ namespace DETweaks
             MethodInfo omni = fakeAntenna == null ? null : AccessTools.PropertyGetter(fakeAntenna, "Omni");
             MethodInfo filter = FindDishFilter(AccessTools.TypeByName("RemoteTech.RangeModel.AbstractRangeModel"));
             antennaTarget = filter == null ? null : AccessTools.Property(filter.GetParameters()[0].ParameterType, "Target");
-            FieldInfo avGuid = AccessTools.Field(AccessTools.TypeByName("RemoteTech.NetworkManager"), "ActiveVesselGuid");
+            activeVesselField = AccessTools.Field(AccessTools.TypeByName("RemoteTech.NetworkManager"), "ActiveVesselGuid");
             settingsInstance = AccessTools.Property(AccessTools.TypeByName("RemoteTech.RTSettings"), "Instance");
             Type settings = settingsInstance?.PropertyType;
             rangeModelType = settings == null ? null : AccessTools.Field(settings, "RangeModelType");
             rangeMultiplier = settings == null ? null : AccessTools.Field(settings, "RangeMultiplier");
 
             if (omni == null || omni.ReturnType != typeof(float) || filter == null || antennaTarget == null || antennaTarget.PropertyType != typeof(Guid)
-                || avGuid == null || avGuid.FieldType != typeof(Guid) || settingsInstance == null || rangeModelType == null || rangeMultiplier == null)
+                || activeVesselField == null || activeVesselField.FieldType != typeof(Guid) || settingsInstance == null || rangeModelType == null || rangeMultiplier == null)
             {
                 Debug.Log("[DETweaks] Contract Configurator's RemoteTech coverage (or RemoteTech) not found (or changed); coverage stays CC's own.");
                 return;
             }
-            activeVesselGuid = (Guid)avGuid.GetValue(null);
             ReadReference(reference);
 
             Harmony harmony = new Harmony("DefinitiveEdition.CoverageProbe");
@@ -127,10 +134,15 @@ namespace DETweaks
             ReferenceFrom = ap.title;
         }
 
+        // True only in a loaded game, where RemoteTech already runs on the save's settings. Elsewhere CC's own values
+        // stay and RemoteTech isn't touched (CC only checks coverage in a game, so this is a safety net).
+        static bool InGame() =>
+            HighLogic.CurrentGame != null && HighLogic.LoadedScene != GameScenes.MAINMENU && HighLogic.LoadedScene != GameScenes.LOADING;
+
         // After CC's FakeAntenna.Omni: under Root, a Communotron 16's range.
         static void ProbeOmni(ref float __result)
         {
-            if (!Enabled || Failed) return;
+            if (!Enabled || Failed || !InGame()) return;
             try
             {
                 if (modelFrame != Time.frameCount)
@@ -149,9 +161,15 @@ namespace DETweaks
         // CC's test probe. ___target is the closure's own field.
         static bool SkipActiveVesselDish(object __0, object ___target, ref bool __result)
         {
-            if (!Enabled || Failed || ___target == null || ___target.GetType() != fakeSatellite) return true;
+            if (!Enabled || Failed || ___target == null || ___target.GetType() != fakeSatellite || !InGame()) return true;
             try
             {
+                if (!haveActiveVesselGuid)
+                {
+                    // RemoteTech is linking CC's test probe, so its network (and this value) is already set up.
+                    activeVesselGuid = (Guid)activeVesselField.GetValue(null);
+                    haveActiveVesselGuid = true;
+                }
                 if (__0 == null || (Guid)antennaTarget.GetValue(__0, null) != activeVesselGuid) return true;
                 __result = false;
                 return false;
