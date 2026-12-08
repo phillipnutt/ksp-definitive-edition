@@ -1,7 +1,15 @@
 // CoverageCheck: throwaway in-game check of DETweaks' RemoteTech contract coverage fix (CoverageProbe). Not a mod;
 // installed only for a D: test run, with the test parts in CoverageTest.cfg. Does nothing unless
 // <KSP>/CoverageCheck/run.flag exists. One launch, career save "zz_Coverage" (CC's coverage tracker runs in careers
-// only), RemoteTech as Phil plays it (Root, multiplier 0.5, relay rule off).
+// only), RemoteTech as Phil plays it (Root, multiplier 0.5, relay rule off) from the save's own RemoteTech_Settings.cfg:
+// the runner puts RemoteTechSettingsTest.cfg there before KSP starts (RemoteTech's defaults with Phil's six changes:
+// Root, 0.5, map filter Dish, antenna control without connection, flight computer window at 265/121).
+// The check never sets RemoteTech's settings. RemoteTech reads that file the first time its settings are asked for
+// after a save is loaded; asked at the main menu, it settles on its defaults and later saves them over the file
+// (DETweaks 1.6's bug). Settings steps: at the main menu nothing has made RemoteTech settle; in the new career it
+// uses the file's values; after a game save, back to the main menu and KSP's own Load (as the Load button), the
+// same again; the file stays unchanged through the Tracking Station's map and to the end, apart from Mission
+// Control's omni line, which RemoteTech writes for the tracking station's level.
 // Ships laid out like Phil's network (CovRelay: omnis 1.5 Mm + 3 Mm, four RA-0-8-like dishes):
 //   zz Signal I-IV        keostationary ring; II and IV with their 3 Mm omni off (as Phil's); dishes at both ring
 //                         neighbours, Signal I also at KSC
@@ -195,6 +203,84 @@ public class CoverageCheck : MonoBehaviour
     // ---- CC's tracker ----
 
     static readonly BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+    // ---- RemoteTech's settings: read from the save, never set by the check ----
+
+    static readonly string[] SettingKeys = { "RangeModelType", "MultipleAntennaMultiplier", "MapFilter", "ControlAntennaWithoutConnection",
+        "FCWinPosX", "FCWinPosY", "SignalRelayEnabled", "RangeMultiplier" };
+    static string SaveSettingsFile => Path.Combine(Path.Combine(Path.Combine(KSPUtil.ApplicationRootPath, "saves"), SaveName), "RemoteTech_Settings.cfg");
+    static string ExpectedFile => Path.Combine(Root, "expected-RemoteTech_Settings.cfg");
+
+    // RemoteTech's settings object as it stands, looked at without asking for it (RTSettings.Instance would settle it).
+    void MenuSettings(string when)
+    {
+        object s = typeof(RemoteTech.RTSettings).GetField("_instance", Any).GetValue(null);
+        FieldInfo loaded = s == null ? null : s.GetType().GetField("SettingsLoaded", Any);
+        bool settled = loaded != null && (bool)loaded.GetValue(s);
+        W($"{when}: RemoteTech's settings {(s == null ? "not made yet" : loaded == null ? "made (no SettingsLoaded field?)" : settled ? "SETTLED already, before any save is loaded" : "made, waiting for a save to be loaded")}; "
+            + $"DETweaks coverage fix patched {CoverageProbe.Enabled}");
+        Check(s == null || (loaded != null && !settled), $"{when}: nothing made RemoteTech settle on its settings at the main menu");
+    }
+
+    static bool Same(Type t, object have, string want)
+    {
+        if (want == null || have == null) return false;
+        try
+        {
+            want = want.Trim();
+            if (t.IsEnum) return Convert.ToInt64(have) == Convert.ToInt64(Enum.Parse(t, want, true));
+            if (t == typeof(bool)) return (bool)have == bool.Parse(want);
+            if (t == typeof(float) || t == typeof(double) || t == typeof(int)) return Math.Abs(Convert.ToDouble(have) - double.Parse(want, CultureInfo.InvariantCulture)) < 1e-6;
+            return Convert.ToString(have, CultureInfo.InvariantCulture) == want;
+        }
+        catch { return false; }
+    }
+
+    // RemoteTech's settings in play against the save's file as the runner wrote it; then the file itself.
+    void SettingsMatchSave(string when)
+    {
+        ConfigNode want = File.Exists(ExpectedFile) ? ConfigNode.Load(ExpectedFile)?.GetNode("RemoteTechSettings") : null;
+        object s = RemoteTech.RTSettings.Instance;
+        var shown = new List<string>();
+        var diffs = new List<string>();
+        foreach (string k in SettingKeys)
+        {
+            FieldInfo f = s.GetType().GetField(k, Any);
+            object have = f?.GetValue(s);
+            shown.Add(k + " " + Convert.ToString(have, CultureInfo.InvariantCulture));
+            if (f == null || !Same(f.FieldType, have, want?.GetValue(k))) diffs.Add($"{k} {Convert.ToString(have, CultureInfo.InvariantCulture)}, the save says {want?.GetValue(k)}");
+        }
+        W($"{when}: RemoteTech's settings: " + string.Join(", ", shown.ToArray()));
+        Check(want != null && diffs.Count == 0, $"{when}: RemoteTech uses the save's own RemoteTech_Settings.cfg"
+            + (diffs.Count > 0 ? " (" + string.Join("; ", diffs.ToArray()) + ")" : ""));
+        FileUnchanged(when);
+    }
+
+    // Line by line, except the ground stations' "Omni = " lines: RemoteTech writes Mission Control's omni for the
+    // tracking station's level (UpgradeableOmni), 4 Mm in a new career against the file's 30 Mm (run 3, 12-07).
+    static bool LevelLine(string line) => line.Trim().StartsWith("Omni =");
+
+    void FileUnchanged(string when)
+    {
+        bool there = File.Exists(SaveSettingsFile) && File.Exists(ExpectedFile);
+        string[] have = there ? File.ReadAllLines(SaveSettingsFile) : new string[0];
+        string[] want = there ? File.ReadAllLines(ExpectedFile) : new string[0];
+        var diffs = new List<string>();
+        bool omniMoved = false;
+        for (int i = 0; i < Math.Max(have.Length, want.Length); i++)
+        {
+            string h = i < have.Length ? have[i] : "(none)", w = i < want.Length ? want[i] : "(none)";
+            if (h == w) continue;
+            if (LevelLine(h) && LevelLine(w)) { omniMoved = true; continue; }
+            diffs.Add($"line {i + 1}: \"{h.Trim()}\", was \"{w.Trim()}\"");
+        }
+        bool same = there && diffs.Count == 0;
+        W($"{when}: the save's RemoteTech_Settings.cfg {(!there ? "MISSING" : same ? "unchanged" : "CHANGED")}"
+            + (omniMoved ? " (apart from Mission Control's omni for the tracking station's level)" : "")
+            + (there ? $" (last written {File.GetLastWriteTime(SaveSettingsFile):HH:mm:ss})" : "")
+            + (diffs.Count > 0 ? ": " + string.Join("; ", diffs.Take(8).ToArray()) : ""));
+        Check(same, $"{when}: the save's RemoteTech_Settings.cfg is unchanged, apart from Mission Control's level-based omni");
+    }
+
     static object TrackerField(string name) => typeof(RemoteTechProgressTracker).GetField(name, Any).GetValue(RemoteTechProgressTracker.Instance);
     static int Count(CelestialBody b) => (int)Math.Round(RemoteTechProgressTracker.GetCoverage(b) * 20);
 
@@ -266,6 +352,8 @@ public class CoverageCheck : MonoBehaviour
         // RemoteTech runs in the Space Center only when a mod asks (API.EnableInSPC); in the pack Kerbalism does. Test only.
         RTApi.EnableInSPC(true);
         W("Test only: RemoteTech switched on in the Space Center, as Kerbalism does in the pack");
+        W($"Test settings file: {(File.Exists(SaveSettingsFile) ? "in the save folder" : "MISSING from the save folder")}, expected copy {(File.Exists(ExpectedFile) ? "there" : "MISSING")}");
+        MenuSettings("1st main menu (after every mod's start)");
 
         // ---- Career save ----
         GameParameters gp = GameParameters.GetDefaultParameters(Game.Modes.CAREER, GameParameters.Preset.Normal);
@@ -287,15 +375,12 @@ public class CoverageCheck : MonoBehaviour
         yield return Core("Space Center");
         if (RemoteTech.RTCore.Instance == null) yield break;
 
+        SettingsMatchSave("New career, Space Center");
         var rts = RemoteTech.RTSettings.Instance;
-        rts.RangeModelType = RemoteTech.RangeModel.RangeModel.Root;
-        rts.MultipleAntennaMultiplier = 0.5;
-        rts.SignalRelayEnabled = false;
-        rts.Save();
         var gs = RemoteTech.RTCore.Instance.Network.GroundStations;
         Guid ksc = gs.Keys.First();
         labels[ksc] = "KSC";
-        W($"RemoteTech: {rts.RangeModelType}, multiplier {rts.MultipleAntennaMultiplier}, range multiplier {rts.RangeMultiplier}, relay rule {rts.SignalRelayEnabled}; {gs.Values.First().Name} omni {gs.Values.First().Antennas.Max(x => x.Omni) / 1e6:0.#} Mm");
+        W($"RemoteTech: {rts.RangeModelType}, multiplier {rts.MultipleAntennaMultiplier}, range multiplier {rts.RangeMultiplier}, relay rule {rts.SignalRelayEnabled} (the save's own; the check sets none); {gs.Values.First().Name} omni {gs.Values.First().Antennas.Max(x => x.Omni) / 1e6:0.#} Mm");
 
         // The contract's "antenna and generator unlocked" lines: one part of each, researched and bought (test only).
         foreach (string objective in new[] { "Antenna", "Generator" })
@@ -370,12 +455,29 @@ public class CoverageCheck : MonoBehaviour
                 foreach (string k in new[] { "kscComplete", "editorComplete", "tsComplete" }) { p.GetData().SetValue(k, "True", true); flags++; }
         W($"Test only: stock's welcome boxes marked as seen ({flags})");
         GamePersistence.SaveGame("persistent", SaveName, SaveMode.OVERWRITE);
+        FileUnchanged("After a game save in the Space Center");
+
+        // ---- Back to the main menu, then KSP's own Load, as the Load button does ----
+        HighLogic.LoadScene(GameScenes.MAINMENU);
+        yield return Arrive(GameScenes.MAINMENU, 4f);
+        MenuSettings("2nd main menu");
+        MainMenu menu = FindObjectOfType<MainMenu>();
+        MethodInfo load = typeof(MainMenu).GetMethod("OnLoadDialogFinished", Any, null, new[] { typeof(string) }, null);
+        Check(menu != null && load != null, "found KSP's own Load (MainMenu.OnLoadDialogFinished)");
+        if (menu == null || load == null) yield break;
+        load.Invoke(menu, new object[] { SaveName });
+        W("Loading " + SaveName + " through KSP's own Load");
+        yield return Arrive(GameScenes.SPACECENTER, 6f);
+        yield return Core("Space Center after Load");
+        if (RemoteTech.RTCore.Instance == null) yield break;
+        SettingsMatchSave("After KSP's Load, Space Center");
 
         // ---- Tracking Station ----
         HighLogic.LoadScene(GameScenes.TRACKSTATION);
         yield return Arrive(GameScenes.TRACKSTATION, 8f);
         yield return Core("Tracking Station");
         if (RemoteTech.RTCore.Instance == null) yield break;
+        FileUnchanged("Tracking Station, map up");
         RemoteTechProgressTracker tr = RemoteTechProgressTracker.Instance;
         Check(tr != null, "CC's coverage tracker runs in the career's Tracking Station");
         if (tr == null) yield break;
@@ -487,5 +589,10 @@ public class CoverageCheck : MonoBehaviour
         W("6. After the error: " + Numbers(kerbin, mun, minmus) + $"; failed {CoverageProbe.Failed}; error lines {logged}");
         Check(CoverageProbe.Failed && logged == 1, "an error is logged once and the fix steps aside");
         Check(Count(kerbin) == bk && Count(mun) == bm && Math.Abs(Count(minmus) - bmi) <= 1, $"after the error CC's own numbers are back (Minmus {Count(minmus)}/20, before {bmi}/20)");
+
+        // The save's settings at the end: still the file's, and the file unchanged after another game save.
+        GamePersistence.SaveGame("persistent", SaveName, SaveMode.OVERWRITE);
+        yield return new WaitForSeconds(1f);
+        SettingsMatchSave("End, after another game save");
     }
 }

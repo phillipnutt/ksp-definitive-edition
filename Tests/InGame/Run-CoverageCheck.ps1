@@ -5,7 +5,9 @@
 #     plus whole copies of PluginData and KSP_x64_Data\Plugins.
 #   - Adds, for this run only: the mods the check needs that the install lacks (copied from the main install, the files
 #     CKAN lists, md5-checked; see -FileList: RemoteTech, Contract Configurator and its RemoteTech contracts), the new
-#     DETweaks.dll with the new CoverageProbe.cfg, the check plugin and its test parts.
+#     DETweaks.dll with the new CoverageProbe.cfg, the check plugin and its test parts, and the test save's own
+#     RemoteTech_Settings.cfg (RemoteTechSettingsTest.cfg: not RemoteTech's defaults), put in saves\zz_Coverage before
+#     KSP starts, with a copy for the check to compare against; the file as KSP left it is archived.
 #   - Launches KSP once and waits for the check to quit it. Closes only the KSP it started: after a timeout, or at once
 #     if any other KSP starts meanwhile (Phil's main game).
 #   - Archives results, screenshots and logs in out\<time>.
@@ -17,18 +19,20 @@ param(
   [string]$MainRoot = 'C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program',
   [Parameter(Mandatory = $true)][string]$FileList,   # tab-separated: module, file (relative to the KSP root), bytes, md5
   [Parameter(Mandatory = $true)][string[]]$SettingsFiles,   # the new Settings\CoverageProbe.cfg
+  [string]$SaveSettings,   # the test save's RemoteTech_Settings.cfg (default: RemoteTechSettingsTest.cfg here)
   [int]$TimeoutMinutes = 20,
   [int]$StartMinutes = 10
 )
 $ErrorActionPreference = 'Stop'
 $K = (Resolve-Path $KspRoot).Path.TrimEnd('\')
 $here = $PSScriptRoot
+if (-not $SaveSettings) { $SaveSettings = Join-Path $here 'RemoteTechSettingsTest.cfg' }
 $repo = (Resolve-Path (Join-Path $here '..\..')).Path
 $arch = Join-Path $here ('out\' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-coverage')
 
 if ($K -eq (Resolve-Path $MainRoot).Path.TrimEnd('\')) { 'ABORT: never on the main install'; exit 2 }
 if (Get-Process KSP_x64 -ErrorAction SilentlyContinue) { 'ABORT: KSP is running'; exit 2 }
-foreach ($s in $SettingsFiles) { if (-not (Test-Path $s)) { "ABORT: no settings file $s"; exit 2 } }
+foreach ($s in @($SettingsFiles) + $SaveSettings) { if (-not (Test-Path $s)) { "ABORT: no settings file $s"; exit 2 } }
 $rows = Import-Csv $FileList -Delimiter "`t"
 $tempTop = @($rows | ForEach-Object { ($_.file -split '/')[0..1] -join '\' } | Sort-Object -Unique) + @('GameData\zzz_DefinitiveEdition', 'GameData\zz_CoverageCheck', 'CoverageCheck', 'saves\zz_Coverage')
 foreach ($t in $tempTop) { if (Test-Path "$K\$t") { "ABORT: $t already exists in $K"; exit 3 } }
@@ -76,6 +80,10 @@ try {
   Copy-Item "$here\bin\CoverageCheck.dll" "$K\GameData\zz_CoverageCheck\Plugins\" -Force
   Copy-Item "$here\CoverageTest.cfg" "$K\GameData\zz_CoverageCheck\" -Force
   Set-Content "$K\CoverageCheck\run.flag" 'run' -Encoding ascii
+  New-Item -ItemType Directory -Force "$K\saves\zz_Coverage" | Out-Null
+  Copy-Item $SaveSettings "$K\saves\zz_Coverage\RemoteTech_Settings.cfg" -Force
+  Copy-Item $SaveSettings "$K\CoverageCheck\expected-RemoteTech_Settings.cfg" -Force
+  "Test save's RemoteTech_Settings.cfg md5 $((Get-FileHash "$K\saves\zz_Coverage\RemoteTech_Settings.cfg" -Algorithm MD5).Hash.ToLower())"
   "DETweaks DLL md5 " + (Get-FileHash "$K\GameData\zzz_DefinitiveEdition\Plugins\DETweaks.dll" -Algorithm MD5).Hash.ToLower()
 
   if (Get-Process KSP_x64 -ErrorAction SilentlyContinue) { throw 'a KSP started while the files were copied' }
@@ -100,6 +108,10 @@ try {
   Copy-Item "$K\KSP.log" "$arch\KSP.log" -Force
   if (Test-Path "$K\Logs\ModuleManager") { Copy-Item "$K\Logs\ModuleManager" "$arch\MM-logs" -Recurse -Force }
   Get-ChildItem "$K\CoverageCheck" -File | Where-Object { $_.Name -ne 'run.flag' } | Copy-Item -Destination $arch -Force
+  if (Test-Path "$K\saves\zz_Coverage\RemoteTech_Settings.cfg") {
+    Copy-Item "$K\saves\zz_Coverage\RemoteTech_Settings.cfg" "$arch\RemoteTech_Settings-after.cfg" -Force
+    "Test save's RemoteTech_Settings.cfg after the run: md5 $((Get-FileHash "$arch\RemoteTech_Settings-after.cfg" -Algorithm MD5).Hash.ToLower())"
+  } else { "Test save's RemoteTech_Settings.cfg: MISSING after the run" }
 }
 finally {
   foreach ($t in $tempTop) { if (Test-Path "$K\$t") { Remove-Item "$K\$t" -Recurse -Force } }
