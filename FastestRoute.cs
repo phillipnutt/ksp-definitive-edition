@@ -265,7 +265,7 @@ namespace DETweaks
             return r;
         }
 
-        // For the map (MapNetworks): the science speed of RemoteTech's link from one ship to another, MB/s, as a hop of a
+        // For RoutesApi (other mods' maps): the science speed of RemoteTech's link from one ship to another, MB/s, as a hop of a
         // route (from the latest search, redone at most every half second). False if no route would use that link.
         public static bool LinkSpeed(Guid from, Guid to, out double rate)
         {
