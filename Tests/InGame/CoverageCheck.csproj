@@ -3,7 +3,7 @@
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
     <Configuration>Release</Configuration><Platform>AnyCPU</Platform><OutputType>Library</OutputType>
-    <AssemblyName>MapCheck</AssemblyName><TargetFrameworkVersion>v4.8</TargetFrameworkVersion><LangVersion>latest</LangVersion>
+    <AssemblyName>CoverageCheck</AssemblyName><TargetFrameworkVersion>v4.8</TargetFrameworkVersion><LangVersion>latest</LangVersion>
     <KspDir Condition=" '$(KspDir)' == '' ">C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program</KspDir>
     <KspManaged>$(KspDir)\KSP_x64_Data\Managed</KspManaged>
     <DebugType>none</DebugType><Optimize>true</Optimize><OutputPath>bin\</OutputPath>
@@ -15,10 +15,11 @@
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(KspManaged)\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.AnimationModule"><HintPath>$(KspManaged)\UnityEngine.AnimationModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.ScreenCaptureModule"><HintPath>$(KspManaged)\UnityEngine.ScreenCaptureModule.dll</HintPath><Private>False</Private></Reference>
-    <Reference Include="Kerbalism"><HintPath>$(KspDir)\GameData\Kerbalism\Kerbalism.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="ContractConfigurator"><HintPath>$(KspDir)\GameData\ContractConfigurator\ContractConfigurator.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="CC_RemoteTech"><HintPath>$(KspDir)\GameData\ContractConfigurator\CC_RemoteTech.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="RemoteTech"><HintPath>$(KspDir)\GameData\RemoteTech\Plugins\RemoteTech.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="DETweaks"><HintPath>..\..\bin\Release\DETweaks.dll</HintPath><Private>False</Private></Reference>
   </ItemGroup>
-  <ItemGroup><Compile Include="MapCheck.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="CoverageCheck.cs" /></ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

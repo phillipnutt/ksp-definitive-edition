@@ -1,22 +1,22 @@
-# Runs the map networks in-game check (MapCheck.cs) once on a test install, then puts the install back exactly
-# as it was. Same clean-up as Run-RouteCheck.ps1 (the fastest-route check).
+# Runs the RemoteTech contract coverage in-game check (CoverageCheck.cs) once on a test install, then puts the install
+# back exactly as it was. Same clean-up as Run-RouteCheck.ps1 (the fastest-route check).
 #   - Refuses to start if KSP is running, if it's pointed at the main install, or if anything it adds already exists.
 #   - Notes every file in the install (size and time) and keeps copies of the files KSP rewrites on a launch,
 #     plus whole copies of PluginData and KSP_x64_Data\Plugins.
 #   - Adds, for this run only: the mods the check needs that the install lacks (copied from the main install, the files
-#     CKAN lists, md5-checked; see -FileList), the new DETweaks.dll with the pack's settings (AdditiveAntennas.cfg and
-#     FastestRoute.cfg, plus the new MapLines.cfg), the check plugin and its test parts.
+#     CKAN lists, md5-checked; see -FileList: RemoteTech, Contract Configurator and its RemoteTech contracts), the new
+#     DETweaks.dll with the new CoverageProbe.cfg, the check plugin and its test parts.
 #   - Launches KSP once and waits for the check to quit it. Closes only the KSP it started: after a timeout, or at once
 #     if any other KSP starts meanwhile (Phil's main game).
 #   - Archives results, screenshots and logs in out\<time>.
 #   - Removes everything it added, puts back the rewritten files, deletes any other new file, and reports any file that
 #     differs from before.
-# Build first: MSBuild on ..\..\DETweaks.csproj (with -p:SkipInstall=true) and on MapCheck.csproj.
+# Build first: MSBuild on ..\..\DETweaks.csproj (with -p:SkipInstall=true) and on CoverageCheck.csproj.
 param(
   [Parameter(Mandatory = $true)][string]$KspRoot,
   [string]$MainRoot = 'C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program',
   [Parameter(Mandatory = $true)][string]$FileList,   # tab-separated: module, file (relative to the KSP root), bytes, md5
-  [Parameter(Mandatory = $true)][string[]]$SettingsFiles,   # the pack's Settings\AdditiveAntennas.cfg, FastestRoute.cfg and MapLines.cfg
+  [Parameter(Mandatory = $true)][string[]]$SettingsFiles,   # the new Settings\CoverageProbe.cfg
   [int]$TimeoutMinutes = 20,
   [int]$StartMinutes = 10
 )
@@ -24,13 +24,13 @@ $ErrorActionPreference = 'Stop'
 $K = (Resolve-Path $KspRoot).Path.TrimEnd('\')
 $here = $PSScriptRoot
 $repo = (Resolve-Path (Join-Path $here '..\..')).Path
-$arch = Join-Path $here ('out\' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-map')
+$arch = Join-Path $here ('out\' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-coverage')
 
 if ($K -eq (Resolve-Path $MainRoot).Path.TrimEnd('\')) { 'ABORT: never on the main install'; exit 2 }
 if (Get-Process KSP_x64 -ErrorAction SilentlyContinue) { 'ABORT: KSP is running'; exit 2 }
 foreach ($s in $SettingsFiles) { if (-not (Test-Path $s)) { "ABORT: no settings file $s"; exit 2 } }
 $rows = Import-Csv $FileList -Delimiter "`t"
-$tempTop = @($rows | ForEach-Object { ($_.file -split '/')[0..1] -join '\' } | Sort-Object -Unique) + @('GameData\zzz_DefinitiveEdition', 'GameData\zz_MapCheck', 'MapCheck', 'saves\zz_MapNet')
+$tempTop = @($rows | ForEach-Object { ($_.file -split '/')[0..1] -join '\' } | Sort-Object -Unique) + @('GameData\zzz_DefinitiveEdition', 'GameData\zz_CoverageCheck', 'CoverageCheck', 'saves\zz_Coverage')
 foreach ($t in $tempTop) { if (Test-Path "$K\$t") { "ABORT: $t already exists in $K"; exit 3 } }
 New-Item -ItemType Directory -Force $arch, "$arch\kept" | Out-Null
 "Temporary folders: $($tempTop -join ', ')"
@@ -70,18 +70,18 @@ try {
     Set-Content "$K\GameData\KSPCommunityFixes\PluginData\PNGTextureCache.cfg" "userOptInChoiceDone = True`r`ntextureCacheEnabled = False" -Encoding ascii
   }
   # The pack's plugin (new build) and its settings; the check and its test parts.
-  New-Item -ItemType Directory -Force "$K\GameData\zzz_DefinitiveEdition\Plugins", "$K\GameData\zzz_DefinitiveEdition\Settings", "$K\GameData\zz_MapCheck\Plugins", "$K\MapCheck" | Out-Null
+  New-Item -ItemType Directory -Force "$K\GameData\zzz_DefinitiveEdition\Plugins", "$K\GameData\zzz_DefinitiveEdition\Settings", "$K\GameData\zz_CoverageCheck\Plugins", "$K\CoverageCheck" | Out-Null
   Copy-Item "$repo\bin\Release\DETweaks.dll" "$K\GameData\zzz_DefinitiveEdition\Plugins\" -Force
   foreach ($s in $SettingsFiles) { Copy-Item $s "$K\GameData\zzz_DefinitiveEdition\Settings\" -Force; "Setting: $(Split-Path $s -Leaf) md5 $((Get-FileHash $s -Algorithm MD5).Hash.ToLower())" }
-  Copy-Item "$here\bin\MapCheck.dll" "$K\GameData\zz_MapCheck\Plugins\" -Force
-  Copy-Item "$here\MapTest.cfg" "$K\GameData\zz_MapCheck\" -Force
-  Set-Content "$K\MapCheck\run.flag" 'run' -Encoding ascii
+  Copy-Item "$here\bin\CoverageCheck.dll" "$K\GameData\zz_CoverageCheck\Plugins\" -Force
+  Copy-Item "$here\CoverageTest.cfg" "$K\GameData\zz_CoverageCheck\" -Force
+  Set-Content "$K\CoverageCheck\run.flag" 'run' -Encoding ascii
   "DETweaks DLL md5 " + (Get-FileHash "$K\GameData\zzz_DefinitiveEdition\Plugins\DETweaks.dll" -Algorithm MD5).Hash.ToLower()
 
   if (Get-Process KSP_x64 -ErrorAction SilentlyContinue) { throw 'a KSP started while the files were copied' }
   $p = Start-Process -FilePath "$K\KSP_x64.exe" -WorkingDirectory $K -PassThru
   $t0 = Get-Date; "Started KSP pid $($p.Id) at $($t0.ToString('HH:mm:ss'))"
-  $res = "$K\MapCheck\results.log"; $stuck = $null
+  $res = "$K\CoverageCheck\results.log"; $stuck = $null
   while (-not $p.HasExited) {
     Start-Sleep -Seconds 5
     $age = ((Get-Date) - $t0).TotalMinutes
@@ -99,7 +99,7 @@ try {
   "KSP exited after $([int]((Get-Date) - $t0).TotalSeconds)s"
   Copy-Item "$K\KSP.log" "$arch\KSP.log" -Force
   if (Test-Path "$K\Logs\ModuleManager") { Copy-Item "$K\Logs\ModuleManager" "$arch\MM-logs" -Recurse -Force }
-  Get-ChildItem "$K\MapCheck" -File | Where-Object { $_.Name -ne 'run.flag' } | Copy-Item -Destination $arch -Force
+  Get-ChildItem "$K\CoverageCheck" -File | Where-Object { $_.Name -ne 'run.flag' } | Copy-Item -Destination $arch -Force
 }
 finally {
   foreach ($t in $tempTop) { if (Test-Path "$K\$t") { Remove-Item "$K\$t" -Recurse -Force } }
