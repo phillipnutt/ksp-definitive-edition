@@ -26,14 +26,24 @@
 // then the shortest among those that fast. It is redone at most every half second (RemoteTech itself refreshes its
 // links in rotation, about once a second).
 //
+// The search is light (DETweaks 1.7.1): it reads RemoteTech and Kerbalism through accessors compiled at the main menu
+// (Accessors.cs: no reflection calls, no boxing), reads each ship once per search rather than once per link, and keeps
+// its tables, links and hops from one search to the next, so it makes next to no garbage of its own (RemoteTech's own
+// range function, which it calls for each antenna in each link, still makes some). Same routes, same speeds.
+//
+// A ship RemoteTech can't read for a moment (while KSP makes, packs or moves it, RemoteTech has no signal processor for
+// it and throws) is left out of that search, with its links, and so is any link RemoteTech can't work out; the rest of
+// the network is searched as usual, and the next search tries again. That isn't an error: the first one in a session
+// is logged in one line, the rest not at all.
+//
 // Settings: GameData/zzz_DefinitiveEdition/Settings/FastestRoute.cfg, a DE_FASTEST_ROUTE node, read once at the main
 // menu: enabled = True. Without it (or with False), nothing is patched. Needs AdditiveAntennas patched (its antenna
 // sums are the hop speeds).
 //
 // Everything is found by name at the main menu. If anything is missing there, this logs one line and patches nothing
-// for the session. An error during play (RemoteTech can throw for a moment while a ship loads or unloads) leaves
-// Kerbalism's own numbers (or its own window) for that one update, and the next update tries again. The first such
-// error is logged with its stack; after that only a count, at 10, 100, 1000 and so on.
+// for the session. Any other error during play leaves Kerbalism's own numbers (or its own window) for that one update,
+// and the next update tries again. The first such error is logged with its stack; after that only a count, at 10, 100,
+// 1000 and so on.
 
 using System;
 using System.Collections;
@@ -66,6 +76,8 @@ namespace DETweaks
         static int nextLogged = 10;
         // Times the connection window was given its two routes (for the in-game check).
         public static int WindowsShown;
+        // Searches this session, and ships or links RemoteTech couldn't read in them (left out of that search; for the check).
+        public static int Searches, Unreadable;
 
         // Kerbalism
         static FieldInfo handlerVd, baseRate, connLinked, connRate, connStrength, connEc, connEcIdle, connTarget, ecFactor, minBits, transmitFactor;
@@ -77,6 +89,30 @@ namespace DETweaks
         static PropertyInfo rtInstance, rtNetwork, netGraph, netGround, rtSettings, satGuid, satName, satPowered, satRelay;
         static FieldInfo linkTarget, linkInterfaces, rangeModelType, signalRelay;
         static MethodInfo rangeRoot, rangeStandard, distanceTo, controlPath;
+
+        // The members the search and each ship's update use, compiled (DETweaks 1.7.1). The connection window keeps the
+        // reflection handles above: it's drawn only while open.
+        static Func<object, object> getVd, getNetwork, getTarget;
+        static Func<object, Vessel> getVessel;
+        static Func<object, double> getBaseRate, getEcIdle;
+        static Action<object, double> setBaseRate, setRate, setStrength, setEc;
+        static Action<object, int> setStatus;
+        static Action<object, string> setTarget;
+        static Func<object, bool> getLinked, getPowered, getRelay, getSignalRelay;
+        static Func<float> getMinBits;
+        static Func<double> getEcFactor, getExponent;
+        static Func<object> getPrefs, getCore, getRtSettings;
+        static Func<object, float> getTransmitFactor;
+        static Func<string, uint, string> callEllipsis;
+        static Func<object, object> getGraph, getGround;
+        static Action<object, List<Guid>, List<IList>> graphEntries;
+        static Action<object, HashSet<Guid>> groundIds;
+        static Func<object, Guid> getGuid;
+        static Func<object, string> getName;
+        static Func<object, IList> getInterfaces;
+        static Func<object, int> getRangeModel;
+        static Func<object, object, object, double> callRangeRoot, callRangeStandard;
+        static Func<object, object, double> callDistance;
 
         void Start() => StartCoroutine(Setup());
 
@@ -182,6 +218,12 @@ namespace DETweaks
                 Debug.Log("[DETweaks] Kerbalism or RemoteTech not found (or changed); science keeps RemoteTech's shortest route.");
                 yield break;
             }
+            string changed = Compile();
+            if (changed != null)
+            {
+                Debug.Log("[DETweaks] Kerbalism or RemoteTech changed (" + changed + "); science keeps RemoteTech's shortest route.");
+                yield break;
+            }
             var harmony = new Harmony("DefinitiveEdition.FastestRoute");
             harmony.Patch(AccessTools.Method(handler, "UpdateTransmitters"),
                 postfix: new HarmonyMethod(typeof(FastestRoute), nameof(RecordKerbalismBase)) { priority = Priority.High });
@@ -189,6 +231,51 @@ namespace DETweaks
             harmony.Patch(connMan, postfix: new HarmonyMethod(typeof(FastestRoute), nameof(ShowBothRoutes)));
             Enabled = true;
             Debug.Log("[DETweaks] Kerbalism + RemoteTech: science goes home by the fastest route; commands keep RemoteTech's shortest.");
+        }
+
+        // The members found above, compiled; null if all compiled, else why not.
+        static string Compile()
+        {
+            try
+            {
+                getVd = Accessors.Get<object>(handlerVd);
+                getVessel = Accessors.Get<Vessel>(vdVessel);
+                getBaseRate = Accessors.Get<double>(baseRate);
+                setBaseRate = Accessors.Set<double>(baseRate);
+                getLinked = Accessors.Get<bool>(connLinked);
+                setRate = Accessors.Set<double>(connRate);
+                setStrength = Accessors.Set<double>(connStrength);
+                setEc = Accessors.Set<double>(connEc);
+                getEcIdle = Accessors.Get<double>(connEcIdle);
+                setTarget = Accessors.Set<string>(connTarget);
+                setStatus = Accessors.Set<int>(connStatus);
+                getEcFactor = Accessors.GetStatic<double>(ecFactor);
+                getMinBits = Accessors.GetStatic<float>(minBits);
+                getPrefs = Accessors.GetStatic<object>(prefsInstance);
+                getTransmitFactor = Accessors.Get<float>(transmitFactor);
+                getExponent = Accessors.GetStatic<double>(exponent);
+                callEllipsis = Accessors.Call<Func<string, uint, string>>(ellipsis);
+                getCore = Accessors.GetStatic<object>(rtInstance);
+                getNetwork = Accessors.Get<object>(rtNetwork);
+                getGraph = Accessors.Get<object>(netGraph);
+                getGround = Accessors.Get<object>(netGround);
+                graphEntries = Accessors.Entries(netGraph.PropertyType);
+                groundIds = Accessors.Keys(netGround.PropertyType);
+                getGuid = Accessors.Get<Guid>(satGuid);
+                getName = Accessors.Get<string>(satName);
+                getPowered = Accessors.Get<bool>(satPowered);
+                getRelay = Accessors.Get<bool>(satRelay);
+                getTarget = Accessors.Get<object>(linkTarget);
+                getInterfaces = Accessors.Get<IList>(linkInterfaces);
+                getRtSettings = Accessors.GetStatic<object>(rtSettings);
+                getRangeModel = Accessors.Get<int>(rangeModelType);
+                getSignalRelay = Accessors.Get<bool>(signalRelay);
+                callRangeRoot = Accessors.Call<Func<object, object, object, double>>(rangeRoot);
+                callRangeStandard = Accessors.Call<Func<object, object, object, double>>(rangeStandard);
+                callDistance = Accessors.Call<Func<object, object, double>>(distanceTo);
+            }
+            catch (Exception e) { return e.Message; }
+            return null;
         }
 
         // ---- Kerbalism's own base speed for each ship, for links with no active antenna in them ----
@@ -200,8 +287,8 @@ namespace DETweaks
         {
             try
             {
-                Vessel v = vdVessel.GetValue(handlerVd.GetValue(__instance), null) as Vessel;
-                if (v != null) kerbalismBase[v.id] = (double)baseRate.GetValue(__instance);
+                Vessel v = getVessel(getVd(__instance));
+                if (v != null) kerbalismBase[v.id] = getBaseRate(__instance);
             }
             catch (Exception e) { Failed("recording Kerbalism's own speed", e); }
         }
@@ -214,8 +301,8 @@ namespace DETweaks
             if (!Enabled || __0 == null) return;
             try
             {
-                if (!(bool)connLinked.GetValue(__0)) return;   // no route home in RemoteTech: Kerbalism's own "no link" stays
-                Vessel v = vdVessel.GetValue(handlerVd.GetValue(__instance), null) as Vessel;
+                if (!getLinked(__0)) return;   // no route home in RemoteTech: Kerbalism's own "no link" stays
+                Vessel v = getVessel(getVd(__instance));
                 List<Hop> route = v == null ? null : RouteFor(v.id);
                 if (route == null) return;   // nothing found this moment: Kerbalism's own numbers stay
 
@@ -223,29 +310,39 @@ namespace DETweaks
                 Hop first = route[0];
                 double rate = double.MaxValue;
                 foreach (Hop h in route) rate = Math.Min(rate, h.Rate);
-                double floor = (float)minBits.GetValue(null) / 8388608.0;
+                double floor = getMinBits() / 8388608.0;
                 if (rate > 0.0 && rate < floor) rate = floor;
-                object status = Enum.ToObject(linkStatus, route.Count == 1 ? 0 : 1);   // direct_link / indirect_link
-                string target = (string)ellipsis.Invoke(null, new object[] { route.Count == 1 ? "DSN: " + first.ToName : first.ToName, 20u });
-                double ec = first.SendEc > 0.0 ? (first.SendEc + (double)connEcIdle.GetValue(__0)) * (double)ecFactor.GetValue(null) : double.NaN;
+                int status = route.Count == 1 ? 0 : 1;   // direct_link / indirect_link
+                string target = callEllipsis(route.Count == 1 ? "DSN: " + first.ToName : first.ToName, 20u);
+                double ec = first.SendEc > 0.0 ? (first.SendEc + getEcIdle(__0)) * getEcFactor() : double.NaN;
 
-                connRate.SetValue(__0, rate);
-                connStrength.SetValue(__0, first.Strength);
-                connStatus.SetValue(__0, status, null);
-                connTarget.SetValue(__0, target);
-                if (!double.IsNaN(ec)) connEc.SetValue(__0, ec);
-                if (first.Base > 0.0) baseRate.SetValue(__instance, first.Base);
+                setRate(__0, rate);
+                setStrength(__0, first.Strength);
+                setStatus(__0, status);
+                setTarget(__0, target);
+                if (!double.IsNaN(ec)) setEc(__0, ec);
+                if (first.Base > 0.0) setBaseRate(__instance, first.Base);
             }
             catch (Exception e) { Failed("the science route", e); }
         }
 
         // ---- Routes ----
 
+        // One RemoteTech link as a hop, as worked out at the last search.
         class Edge
         {
             public Guid From, To;
-            public object FromSat, ToSat;
+            public string FromName, ToName;
             public double Distance, MaxDistance, Strength, Base, Rate, SendEc;
+        }
+
+        // A ship or ground station as read at the start of a search; Ok false if RemoteTech couldn't read it.
+        class Sat
+        {
+            public object It;
+            public Guid Id;
+            public string Name;
+            public bool Powered, Relay, Ok;
         }
 
         static float builtAt = -1f;
@@ -255,7 +352,25 @@ namespace DETweaks
         static readonly Dictionary<Guid, double> best = new Dictionary<Guid, double>();
         static readonly Dictionary<Guid, List<Hop>> routes = new Dictionary<Guid, List<Hop>>();
 
-        // A ship's science route home, or null if it has none (or the network couldn't be read this moment).
+        // Kept from one search to the next, so a search makes no garbage of its own: the ships as read, the links and the
+        // lists holding them, the routes and their hops, the graph's entries, and the searches' working tables.
+        static readonly Dictionary<Guid, Sat> sats = new Dictionary<Guid, Sat>();
+        static readonly Dictionary<object, Sat> satsByObject = new Dictionary<object, Sat>(SameObject.Instance);
+        static readonly List<Sat> satPool = new List<Sat>();
+        static readonly List<Edge> edgePool = new List<Edge>();
+        static readonly Stack<List<Edge>> freeEdgeLists = new Stack<List<Edge>>();
+        static readonly List<Hop> hopPool = new List<Hop>();
+        static readonly List<List<Hop>> routePool = new List<List<Hop>>();
+        static readonly List<Guid> senders = new List<Guid>();
+        static readonly List<IList> senderLinks = new List<IList>();
+        static readonly HashSet<Guid> settled = new HashSet<Guid>();
+        static readonly Dictionary<Guid, double> dist = new Dictionary<Guid, double>();
+        static readonly Dictionary<Guid, Edge> cameBy = new Dictionary<Guid, Edge>();
+        static readonly HashSet<Guid> done = new HashSet<Guid>();
+        static int satsUsed, edgesUsed, hopsUsed, routesUsed;
+
+        // A ship's science route home, or null if it has none (or the network couldn't be read this moment). The list and
+        // its hops are reused by the next search (at most half a second later): read them right away, copy what you keep.
         public static List<Hop> RouteFor(Guid vessel)
         {
             if (Time.realtimeSinceStartup - builtAt > 0.5f || builtAt < 0f) Build();
@@ -282,80 +397,65 @@ namespace DETweaks
         static void Build()
         {
             builtAt = Time.realtimeSinceStartup;
-            ground.Clear(); outEdges.Clear(); inEdges.Clear(); best.Clear(); routes.Clear();
+            Searches++;
+            ground.Clear(); best.Clear(); routes.Clear(); sats.Clear(); satsByObject.Clear();
+            Recycle(outEdges);
+            Recycle(inEdges);
+            for (int i = 0; i < satPool.Count; i++) satPool[i].It = null;
+            satsUsed = edgesUsed = hopsUsed = routesUsed = 0;
 
-            object core = rtInstance.GetValue(null, null);
-            object network = core == null ? null : rtNetwork.GetValue(core, null);
-            IDictionary graph = network == null ? null : netGraph.GetValue(network, null) as IDictionary;
-            IDictionary stations = network == null ? null : netGround.GetValue(network, null) as IDictionary;
+            object core = getCore();
+            object network = core == null ? null : getNetwork(core);
+            object graph = network == null ? null : getGraph(network);
+            object stations = network == null ? null : getGround(network);
             if (graph == null || stations == null) return;
-            foreach (object g in stations.Keys) ground.Add((Guid)g);
+            groundIds(stations, ground);
 
-            object settings = rtSettings.GetValue(null, null);
-            MethodInfo rangeInContext = Convert.ToInt32(rangeModelType.GetValue(settings)) == 1 ? rangeRoot : rangeStandard;
-            bool relayRule = (bool)signalRelay.GetValue(settings);
-            double exp = (double)exponent.GetValue(null, null);
-            object prefs = prefsInstance.GetValue(null, null);
-            double factor = prefs == null ? 1.0 : (float)transmitFactor.GetValue(prefs);
+            object settings = getRtSettings();
+            Func<object, object, object, double> rangeInContext = getRangeModel(settings) == 1 ? callRangeRoot : callRangeStandard;
+            bool relayRule = getSignalRelay(settings);
+            double exp = getExponent();
+            object prefs = getPrefs();
+            double factor = prefs == null ? 1.0 : getTransmitFactor(prefs);
 
-            var sats = new Dictionary<Guid, object>();
+            // Each ship and ground station read once.
             foreach (object s in (IEnumerable)network)
-                if (s != null) sats[(Guid)satGuid.GetValue(s, null)] = s;
+                if (s != null) Read(s, relayRule, true);
 
-            foreach (DictionaryEntry entry in graph)
+            graphEntries(graph, senders, senderLinks);
+            for (int i = 0; i < senders.Count; i++)
             {
-                Guid from = (Guid)entry.Key;
-                if (ground.Contains(from) || !(entry.Value is IList links) || links.Count == 0) continue;
+                Guid from = senders[i];
+                IList links = senderLinks[i];
+                if (ground.Contains(from) || links == null || links.Count == 0) continue;
                 // RemoteTech's FindNeighbors: the sender powered...
-                if (!sats.TryGetValue(from, out object fromSat) || !(bool)satPowered.GetValue(fromSat, null)) continue;
-                foreach (object l in links)
+                if (!sats.TryGetValue(from, out Sat a) || !a.Powered) continue;
+                for (int j = 0; j < links.Count; j++)
                 {
-                    object toSat = linkTarget.GetValue(l);
-                    if (toSat == null) continue;
-                    Guid to = (Guid)satGuid.GetValue(toSat, null);
+                    object l = links[j];
+                    object it = getTarget(l);
+                    if (it == null) continue;
+                    if (!satsByObject.TryGetValue(it, out Sat b)) b = Read(it, relayRule, false);
+                    if (!b.Ok) continue;   // RemoteTech can't read it this moment: no links to it in this search
                     // ...and the next one powered, and able to relay when RemoteTech's relay rule is on.
-                    if (!(bool)satPowered.GetValue(toSat, null) || relayRule && !(bool)satRelay.GetValue(toSat, null)) continue;
-                    IList interfaces = linkInterfaces.GetValue(l) as IList;
+                    if (!b.Powered || relayRule && !b.Relay) continue;
+                    IList interfaces = getInterfaces(l);
                     if (interfaces == null || interfaces.Count == 0) continue;
 
-                    var e = new Edge { From = from, To = to, FromSat = fromSat, ToSat = toSat };
-                    e.Distance = (double)distanceTo.Invoke(null, new[] { fromSat, toSat });
-                    foreach (object a in interfaces)
-                    {
-                        double range = (double)rangeInContext.Invoke(null, new[] { a, toSat, fromSat });
-                        if (!double.IsNaN(range)) e.MaxDistance = Math.Max(e.MaxDistance, range);
-                    }
-                    // Kerbalism's signal strength for a hop, as for a first hop.
-                    double s = e.MaxDistance > 0.0 ? 1.0 - e.Distance / Math.Max(e.MaxDistance, 1.0) : 0.0;
-                    e.Strength = Math.Pow(Math.Max(0.0, Math.Min(1.0, s)), exp);
-
-                    // The sender's active antennas in this link, added up; if none (or one unknown), Kerbalism's own number.
-                    double sum = 0.0, sendEc = 0.0;
-                    bool allKnown = true;
-                    foreach (object a in interfaces)
-                    {
-                        if (AdditiveAntennas.Transmitter(a, out float size, out float interval, out float cost, out bool known))
-                        {
-                            double r = size / interval;
-                            sum += r;
-                            sendEc += r * cost;
-                        }
-                        else if (!known) allKnown = false;
-                    }
-                    if (AdditiveAntennas.Enabled && allKnown && sum > 0.0) { e.Base = sum * factor; e.SendEc = sendEc; }
-                    else kerbalismBase.TryGetValue(from, out e.Base);
-                    e.Rate = e.Base * e.Strength;
-                    if (e.Rate <= 0.0) continue;
-
+                    Edge e = edgesUsed < edgePool.Count ? edgePool[edgesUsed] : null;
+                    if (e == null) edgePool.Add(e = new Edge());
+                    try { if (!Measure(e, from, a, b, interfaces, rangeInContext, exp, factor)) continue; }
+                    catch (Exception x) { CantRead(x); continue; }   // RemoteTech can't work this link out this moment
+                    edgesUsed++;
                     Add(outEdges, from, e);
-                    Add(inEdges, to, e);
+                    Add(inEdges, b.Id, e);
                 }
             }
 
             // Widest route home for every ship: from the ground stations backwards, always settling the ship with the
             // best route speed found so far (a route's speed is its slowest hop).
             foreach (Guid g in ground) best[g] = double.MaxValue;
-            var settled = new HashSet<Guid>();
+            settled.Clear();
             while (true)
             {
                 Guid node = Guid.Empty;
@@ -374,14 +474,70 @@ namespace DETweaks
             }
         }
 
+        // One ship or ground station as RemoteTech has it this moment. If RemoteTech can't read it (no signal processor,
+        // while KSP makes, packs or moves it), it's marked so and left out of this search.
+        static Sat Read(object it, bool relayRule, bool inNetwork)
+        {
+            Sat s = satsUsed < satPool.Count ? satPool[satsUsed] : null;
+            if (s == null) satPool.Add(s = new Sat());
+            satsUsed++;
+            s.It = it;
+            s.Ok = false;
+            try
+            {
+                s.Id = getGuid(it);
+                s.Name = getName(it);
+                s.Powered = getPowered(it);
+                s.Relay = !relayRule || getRelay(it);
+                s.Ok = true;
+            }
+            catch (Exception e) { CantRead(e); }
+            satsByObject[it] = s;
+            if (inNetwork && s.Ok) sats[s.Id] = s;
+            return s;
+        }
+
+        // A link's numbers as a hop; false if it carries nothing.
+        static bool Measure(Edge e, Guid from, Sat a, Sat b, IList interfaces, Func<object, object, object, double> rangeInContext, double exp, double factor)
+        {
+            e.From = from; e.To = b.Id; e.FromName = a.Name; e.ToName = b.Name;
+            e.Distance = callDistance(a.It, b.It);
+            e.MaxDistance = 0.0;
+            for (int k = 0; k < interfaces.Count; k++)
+            {
+                double range = rangeInContext(interfaces[k], b.It, a.It);
+                if (!double.IsNaN(range)) e.MaxDistance = Math.Max(e.MaxDistance, range);
+            }
+            // Kerbalism's signal strength for a hop, as for a first hop.
+            double s = e.MaxDistance > 0.0 ? 1.0 - e.Distance / Math.Max(e.MaxDistance, 1.0) : 0.0;
+            e.Strength = Math.Pow(Math.Max(0.0, Math.Min(1.0, s)), exp);
+
+            // The sender's active antennas in this link, added up; if none (or one unknown), Kerbalism's own number.
+            double sum = 0.0, sendEc = 0.0;
+            bool allKnown = true;
+            for (int k = 0; k < interfaces.Count; k++)
+            {
+                if (AdditiveAntennas.Transmitter(interfaces[k], out float size, out float interval, out float cost, out bool known))
+                {
+                    double r = size / interval;
+                    sum += r;
+                    sendEc += r * cost;
+                }
+                else if (!known) allKnown = false;
+            }
+            if (AdditiveAntennas.Enabled && allKnown && sum > 0.0) { e.Base = sum * factor; e.SendEc = sendEc; }
+            else { e.SendEc = 0.0; kerbalismBase.TryGetValue(from, out e.Base); }
+            e.Rate = e.Base * e.Strength;
+            return e.Rate > 0.0;
+        }
+
         // The shortest route among those as fast as the ship's best: only hops at least that fast, shortest by distance.
         static List<Hop> Shortest(Guid start)
         {
             if (ground.Contains(start) || !best.TryGetValue(start, out double speed) || speed <= 0.0) return null;
             double cut = speed * (1.0 - 1e-9);
-            var dist = new Dictionary<Guid, double> { { start, 0.0 } };
-            var via = new Dictionary<Guid, Edge>();
-            var done = new HashSet<Guid>();
+            dist.Clear(); cameBy.Clear(); done.Clear();
+            dist.Add(start, 0.0);
             Guid goal = Guid.Empty;
             while (true)
             {
@@ -397,27 +553,49 @@ namespace DETweaks
                 {
                     if (e.Rate < cut || done.Contains(e.To)) continue;
                     double d = near + e.Distance;
-                    if (!dist.TryGetValue(e.To, out double had) || d < had) { dist[e.To] = d; via[e.To] = e; }
+                    if (!dist.TryGetValue(e.To, out double had) || d < had) { dist[e.To] = d; cameBy[e.To] = e; }
                 }
             }
-            var hops = new List<Hop>();
-            for (Guid n = goal; n != start; n = via[n].From)
+            List<Hop> hops = routesUsed < routePool.Count ? routePool[routesUsed] : null;
+            if (hops == null) routePool.Add(hops = new List<Hop>());
+            routesUsed++;
+            hops.Clear();
+            for (Guid n = goal; n != start; n = cameBy[n].From)
             {
-                Edge e = via[n];
-                hops.Insert(0, new Hop
-                {
-                    From = e.From, To = e.To,
-                    FromName = (string)satName.GetValue(e.FromSat, null), ToName = (string)satName.GetValue(e.ToSat, null),
-                    Distance = e.Distance, MaxDistance = e.MaxDistance, Strength = e.Strength, Base = e.Base, Rate = e.Rate, SendEc = e.SendEc
-                });
+                Edge e = cameBy[n];
+                Hop h = hopsUsed < hopPool.Count ? hopPool[hopsUsed] : null;
+                if (h == null) hopPool.Add(h = new Hop());
+                hopsUsed++;
+                h.From = e.From; h.To = e.To; h.FromName = e.FromName; h.ToName = e.ToName;
+                h.Distance = e.Distance; h.MaxDistance = e.MaxDistance; h.Strength = e.Strength; h.Base = e.Base; h.Rate = e.Rate; h.SendEc = e.SendEc;
+                hops.Insert(0, h);
             }
             return hops;
         }
 
         static void Add(Dictionary<Guid, List<Edge>> map, Guid key, Edge e)
         {
-            if (!map.TryGetValue(key, out List<Edge> list)) map[key] = list = new List<Edge>();
+            if (!map.TryGetValue(key, out List<Edge> list)) map[key] = list = freeEdgeLists.Count > 0 ? freeEdgeLists.Pop() : new List<Edge>();
             list.Add(e);
+        }
+
+        // Empties a table of links, keeping its lists for the next search.
+        static void Recycle(Dictionary<Guid, List<Edge>> map)
+        {
+            foreach (List<Edge> list in map.Values)
+            {
+                list.Clear();
+                freeEdgeLists.Push(list);
+            }
+            map.Clear();
+        }
+
+        // A ship or link RemoteTech couldn't read: left out of this search. Not an error; the first in a session is logged.
+        static void CantRead(Exception e)
+        {
+            if (Unreadable++ == 0)
+                Debug.Log("[DETweaks] Fastest route: RemoteTech couldn't read a ship this moment (" + e.GetType().Name + ": " + e.Message
+                    + "), so the route search left it out; the next search tries again. Not an error; later ones aren't logged.");
         }
 
         // ---- Kerbalism's connection window: both routes ----

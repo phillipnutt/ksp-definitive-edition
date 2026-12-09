@@ -25,15 +25,20 @@
 // DE_ADDITIVE_ANTENNAS node, read once at the main menu: enabled = True.
 // Without it (or with False), nothing is patched.
 //
-// Everything is found by name at the main menu. If anything is missing there, this
-// logs one line and patches nothing for the session.
-// An error during play (RemoteTech can throw for a moment while a ship loads or
-// unloads) leaves Kerbalism's own numbers for that one update, and the next update
-// tries again. The first such error is logged with its stack; after that only a
-// count, at 10, 100, 1000 and so on.
+// Everything is found by name at the main menu, and read through accessors compiled
+// there (Accessors.cs: no reflection calls or boxing during play). If anything is
+// missing there, this logs one line and patches nothing for the session.
+// A ship RemoteTech can't read for a moment (while KSP makes, packs or moves it,
+// RemoteTech has no signal processor for it and throws) keeps Kerbalism's own numbers
+// for that one update, or, if it's only the far end of one of the ship's links, that
+// link is passed over. That isn't an error: the first one in a session is logged in
+// one line, the rest not at all. Any other error during play leaves Kerbalism's own
+// numbers for that one update, and the next update tries again. The first such error
+// is logged with its stack; after that only a count, at 10, 100, 1000 and so on.
 
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
@@ -50,10 +55,26 @@ namespace DETweaks
 
         // Errors during play this session, and the count at which the next one is logged.
         static int errors, nextLogged = 10;
+        // Times RemoteTech couldn't read a ship this session (that ship's update, or one of its links, passed over).
+        public static int Unreadable;
         static FieldInfo handlerVd, baseRate, connEc, connEcIdle, ecFactor, transmitFactor;
         static PropertyInfo vdVessel, prefsInstance, rtInstance, rtNetwork, netGraph, satGuid;
         static MethodInfo controlPath;
         static FieldInfo linkTarget, linkInterfaces, protoPart, protoModule;
+
+        // The same members, compiled (DETweaks 1.7.1).
+        static Func<object, object> getVd, getNetwork, getGraph, getTarget, getProtoPart, getProtoModule;
+        static Func<object, Vessel> getVessel;
+        static Action<object, double> setBaseRate, setEc;
+        static Func<object, double> getEcIdle;
+        static Func<double> getEcFactor;
+        static Func<object> getPrefs, getCore;
+        static Func<object, float> getTransmitFactor;
+        static Func<object, Guid> getGuid;
+        static Func<Guid, Guid[]> getControlPath;
+        static Func<object, IList> getInterfaces;
+        static Func<object, Guid, IList> linksOf;
+        static Type protoAntenna;
 
         void Start()
         {
@@ -103,6 +124,33 @@ namespace DETweaks
                 Debug.Log("[DETweaks] Kerbalism or RemoteTech not found (or changed); antennas don't add up, Kerbalism's own send speed stays.");
                 return;
             }
+            try
+            {
+                getVd = Accessors.Get<object>(handlerVd);
+                getVessel = Accessors.Get<Vessel>(vdVessel);
+                setBaseRate = Accessors.Set<double>(baseRate);
+                setEc = Accessors.Set<double>(connEc);
+                getEcIdle = Accessors.Get<double>(connEcIdle);
+                getEcFactor = Accessors.GetStatic<double>(ecFactor);
+                getPrefs = Accessors.GetStatic<object>(prefsInstance);
+                getTransmitFactor = Accessors.Get<float>(transmitFactor);
+                getCore = Accessors.GetStatic<object>(rtInstance);
+                getNetwork = Accessors.Get<object>(rtNetwork);
+                getGraph = Accessors.Get<object>(netGraph);
+                linksOf = Accessors.Lookup(netGraph.PropertyType);
+                getGuid = Accessors.Get<Guid>(satGuid);
+                getControlPath = Accessors.Call<Func<Guid, Guid[]>>(controlPath);
+                getTarget = Accessors.Get<object>(linkTarget);
+                getInterfaces = Accessors.Get<IList>(linkInterfaces);
+                getProtoPart = Accessors.Get<object>(protoPart);
+                getProtoModule = Accessors.Get<object>(protoModule);
+                protoAntenna = proto;
+            }
+            catch (Exception e)
+            {
+                Debug.Log("[DETweaks] Kerbalism or RemoteTech changed (" + e.Message + "); antennas don't add up, Kerbalism's own send speed stays.");
+                return;
+            }
             new Harmony("DefinitiveEdition.AdditiveAntennas")
                 .Patch(update, postfix: new HarmonyMethod(typeof(AdditiveAntennas), nameof(SumLinkAntennas)));
             Enabled = Patched = true;
@@ -115,14 +163,14 @@ namespace DETweaks
             if (!Enabled || __0 == null) return;
             try
             {
-                Vessel v = vdVessel.GetValue(handlerVd.GetValue(__instance), null) as Vessel;
+                Vessel v = getVessel(getVd(__instance));
                 IList interfaces = v == null ? null : LinkInterfaces(v.id);
                 if (interfaces == null) return;
 
                 double rate = 0.0, sendEc = 0.0;
-                foreach (object antenna in interfaces)
+                for (int i = 0; i < interfaces.Count; i++)
                 {
-                    if (!Transmitter(antenna, out float size, out float interval, out float cost, out bool known)) { if (!known) return; continue; }
+                    if (!Transmitter(interfaces[i], out float size, out float interval, out float cost, out bool known)) { if (!known) return; continue; }
                     double r = size / interval;
                     rate += r;
                     sendEc += r * cost;
@@ -130,11 +178,11 @@ namespace DETweaks
                 if (rate <= 0.0) return;   // only passive or inactive antennas in the link: Kerbalism's own number stays
 
                 // Everything is worked out before anything is written, so an error leaves Kerbalism's numbers whole.
-                object prefs = prefsInstance.GetValue(null, null);
-                double factor = prefs == null ? 1.0 : (float)transmitFactor.GetValue(prefs);
-                double ec = (sendEc + (double)connEcIdle.GetValue(__0)) * (double)ecFactor.GetValue(null);
-                baseRate.SetValue(__instance, rate * factor);
-                connEc.SetValue(__0, ec);
+                object prefs = getPrefs();
+                double factor = prefs == null ? 1.0 : getTransmitFactor(prefs);
+                double ec = (sendEc + getEcIdle(__0)) * getEcFactor();
+                setBaseRate(__instance, rate * factor);
+                setEc(__0, ec);
             }
             catch (Exception e)
             {
@@ -150,21 +198,36 @@ namespace DETweaks
             }
         }
 
-        // The ship's antennas in its RemoteTech link to the first hop on its way to KSC, or null if it has none.
+        // The ship's antennas in its RemoteTech link to the first hop on its way to KSC, or null if it has none (or
+        // RemoteTech can't read the ship this moment).
         static IList LinkInterfaces(Guid vessel)
         {
-            Guid[] path = controlPath.Invoke(null, new object[] { vessel }) as Guid[];
+            Guid[] path;
+            try { path = getControlPath(vessel); }
+            catch (Exception e) { CantRead("that ship keeps Kerbalism's own send speed for this update", e); return null; }
             if (path == null || path.Length == 0) return null;
-            object core = rtInstance.GetValue(null, null);
-            object network = core == null ? null : rtNetwork.GetValue(core, null);
-            IDictionary graph = network == null ? null : netGraph.GetValue(network, null) as IDictionary;
-            if (graph == null || !graph.Contains(vessel)) return null;
-            foreach (object link in (IList)graph[vessel])
+            object core = getCore();
+            object network = core == null ? null : getNetwork(core);
+            object graph = network == null ? null : getGraph(network);
+            IList links = graph == null ? null : linksOf(graph, vessel);
+            if (links == null) return null;
+            for (int i = 0; i < links.Count; i++)
             {
-                object target = linkTarget.GetValue(link);
-                if (target != null && (Guid)satGuid.GetValue(target, null) == path[0]) return linkInterfaces.GetValue(link) as IList;
+                object target = getTarget(links[i]);
+                if (target == null) continue;
+                Guid to;
+                try { to = getGuid(target); }
+                catch (Exception e) { CantRead("that link is passed over for this update", e); continue; }   // the far end: not this ship
+                if (to == path[0]) return getInterfaces(links[i]);
             }
             return null;
+        }
+
+        static void CantRead(string what, Exception e)
+        {
+            if (Unreadable++ == 0)
+                Debug.Log("[DETweaks] Antennas: RemoteTech couldn't read a ship this moment (" + e.GetType().Name + ": " + e.Message
+                    + "), so " + what + ". Not an error; later ones aren't logged.");
         }
 
         // An active (non-passive) RemoteTech antenna's packet size, interval and cost, as Kerbalism reads them:
@@ -177,12 +240,12 @@ namespace DETweaks
             PartModule module = antenna as PartModule;
             if (module != null)
             {
-                if (module.moduleName != "ModuleRTAntenna" || !Get<bool>(module, "IsRTActive")) return false;
+                if (module.moduleName != "ModuleRTAntenna" || !FieldsOf(module).Active(module)) return false;
             }
-            else if (protoModule.DeclaringType.IsInstanceOfType(antenna))
+            else if (protoAntenna.IsInstanceOfType(antenna))
             {
-                ProtoPartModuleSnapshot saved = protoModule.GetValue(antenna) as ProtoPartModuleSnapshot;
-                ProtoPartSnapshot part = protoPart.GetValue(antenna) as ProtoPartSnapshot;
+                ProtoPartModuleSnapshot saved = getProtoModule(antenna) as ProtoPartModuleSnapshot;
+                ProtoPartSnapshot part = getProtoPart(antenna) as ProtoPartSnapshot;
                 if (saved == null || part?.partInfo?.partPrefab == null || saved.moduleName != "ModuleRTAntenna") return false;
                 bool active = false;
                 if (saved.moduleValues == null || !saved.moduleValues.TryGetValue("IsRTActive", ref active) || !active) return false;
@@ -196,12 +259,38 @@ namespace DETweaks
                 known = false;
                 return false;
             }
-            size = Get<float>(module, "RTPacketSize");
-            interval = Get<float>(module, "RTPacketInterval");
-            cost = Get<float>(module, "RTPacketResourceCost");
+            AntennaFields f = FieldsOf(module);
+            size = f.Size(module);
+            interval = f.Interval(module);
+            cost = f.Cost(module);
             return size > 0f && interval > 0f;
         }
 
-        static T Get<T>(object o, string field) => (T)AccessTools.Field(o.GetType(), field).GetValue(o);
+        // An antenna module's four fields, found by name on its own type (as before) the first time that type is seen,
+        // then compiled. A missing field throws, as before: the caller counts it as an error.
+        class AntennaFields
+        {
+            public Func<object, bool> Active;
+            public Func<object, float> Size, Interval, Cost;
+        }
+
+        static readonly Dictionary<Type, AntennaFields> antennaFields = new Dictionary<Type, AntennaFields>();
+
+        static AntennaFields FieldsOf(PartModule module)
+        {
+            Type t = module.GetType();
+            if (antennaFields.TryGetValue(t, out AntennaFields f)) return f;
+            f = new AntennaFields
+            {
+                Active = Accessors.Get<bool>(Field(t, "IsRTActive")),
+                Size = Accessors.Get<float>(Field(t, "RTPacketSize")),
+                Interval = Accessors.Get<float>(Field(t, "RTPacketInterval")),
+                Cost = Accessors.Get<float>(Field(t, "RTPacketResourceCost")),
+            };
+            antennaFields[t] = f;
+            return f;
+        }
+
+        static FieldInfo Field(Type t, string name) => AccessTools.Field(t, name) ?? throw new MissingFieldException(t.Name, name);
     }
 }

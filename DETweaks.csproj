@@ -34,6 +34,7 @@
     <Compile Include="KrashSim.cs" />
     <Compile Include="KrashPlacement.cs" />
     <Compile Include="KrashSetDown.cs" />
+    <Compile Include="Accessors.cs" />
     <Compile Include="AdditiveAntennas.cs" />
     <Compile Include="ScannerPauses.cs" />
     <Compile Include="FastestRoute.cs" />
