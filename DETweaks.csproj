@@ -39,6 +39,7 @@
     <Compile Include="FastestRoute.cs" />
     <Compile Include="CoverageProbe.cs" />
     <Compile Include="RoutesApi.cs" />
+    <Compile Include="ContractOrbitButtons.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- Install into the pack after a successful build (skip with /p:SkipInstall=true, e.g. while KSP is running). -->
