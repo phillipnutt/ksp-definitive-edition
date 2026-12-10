@@ -6,7 +6,7 @@ KSP 1.12.5 with Making History and Breaking Ground.
 
 ### Phil's mods
 
-| Mod | Version | Where to get it | Needs |
+| Mod | Version | Where to get it (zip on each Releases page) | Needs |
 |---|---|---|---|
 | Phil's Design Bureau | latest | https://github.com/phillipnutt/phils-design-bureau | |
 | Phil's Hangar | latest | https://github.com/phillipnutt/phils-hangar | Module Manager, Harmony 2, Phil's Design Bureau |
@@ -17,7 +17,7 @@ KSP 1.12.5 with Making History and Breaking Ground.
 
 Phil's Hangar does stage recovery itself: don't install StageRecovery with it.
 
-### Phil's B9 Aerospace 1.12 update (not published yet)
+### Phil's B9 Aerospace 1.12 update: https://github.com/phillipnutt/b9-aerospace-1.12
 
 | Folder | Version | Notes |
 |---|---|---|
@@ -44,7 +44,7 @@ From Blackrack's Patreon: https://www.patreon.com/blackrack
 
 | Folder | Notes |
 |---|---|
-| zzz_DefinitiveEdition | This repository's `GameData/zzz_DefinitiveEdition`, plus `Plugins/DETweaks.dll` built from this repository. See the README. |
+| zzz_DefinitiveEdition | The zip on this repository's Releases page (`GameData/zzz_DefinitiveEdition` with `Plugins/DETweaks.dll` built). See the README. |
 
 ## Through CKAN
 

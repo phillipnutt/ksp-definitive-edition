@@ -18,7 +18,8 @@ Every mod and version is in [MODLIST.md](MODLIST.md).
 1. **KSP 1.12.5** with Making History and Breaking Ground, starting from a clean `GameData`.
 2. **CKAN mods.** In CKAN: File > Install from .ckan, and pick
    [`GameData/zzz_DefinitiveEdition/DefinitiveEdition.ckan`](GameData/zzz_DefinitiveEdition/DefinitiveEdition.ckan).
-3. **Mods installed by hand** (CKAN can't install these). Copy each one's `GameData` folder into yours.
+3. **Mods installed by hand** (CKAN can't install these). Each repository's Releases page has a ready-to-use zip:
+   unzip it into your KSP folder so its `GameData` folder merges with yours.
    - Phil's mods:
      - [Phil's Design Bureau](https://github.com/phillipnutt/phils-design-bureau): craft saved as families and marks,
        launchers rated by payload, one library window in place of the stock craft loader.
@@ -32,12 +33,14 @@ Every mod and version is in [MODLIST.md](MODLIST.md).
        telescopes through Kerbalism. It replaces ResearchBodies.
      - [Phil's Networks](https://github.com/phillipnutt/phils-networks): RemoteTech relay networks drawn on the map
        as named, coloured groups, with each ship's science and control route.
-   - Phil's B9 Aerospace 1.12 update: B9 Aerospace 6.6.0's parts fixed for KSP 1.12, with Waterfall plumes and three
-     small fix plugins. Not published yet. CKAN's B9 Aerospace stops at KSP 1.8.
+   - [Phil's B9 Aerospace 1.12 update](https://github.com/phillipnutt/b9-aerospace-1.12): B9 Aerospace 6.6.0's
+     parts fixed for KSP 1.12, with Waterfall plumes and three small fix plugins. CKAN's B9 Aerospace stops at
+     KSP 1.8, so don't install it or B9 Animation Modules from CKAN.
    - [Blackrack's volumetric clouds](https://www.patreon.com/blackrack) v5 (paid), with the EVE and Scatterer builds
      that come with it. **Never install EVE through CKAN**: it would overwrite Blackrack's build.
-4. **This pack's folder.** Copy `GameData/zzz_DefinitiveEdition` from this repository into your `GameData`.
-5. **DETweaks.dll.** Build it from source and put it in `GameData/zzz_DefinitiveEdition/Plugins/`:
+4. **This pack's folder.** Download the zip from this repository's Releases page and unzip it into your KSP folder.
+   It holds `GameData/zzz_DefinitiveEdition` with `Plugins/DETweaks.dll` already built.
+5. **Building DETweaks.dll yourself (optional).** The source is in this repository:
 
    ```
    msbuild DETweaks.csproj /p:KspDir="<your KSP folder>"
