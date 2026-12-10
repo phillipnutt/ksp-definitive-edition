@@ -1,11 +1,12 @@
 {
     "spec_version":  "v1.6",
     "identifier":  "DefinitiveEdition",
+    "kind":  "metapackage",
     "name":  "Definitive Edition",
     "abstract":  "Phil\u0027s KSP 1.12.5 pack. Install from CKAN: File \u003e Install from .ckan. Hand-installed mods (Phil\u0027s mods, Phil\u0027s B9 Aerospace 1.12 update, Blackrack\u0027s volumetric clouds with EVE and Scatterer) are listed in MODLIST.md.",
     "author":  "Phil Nutt",
-    "version":  "2026.12.01.1",
-    "ksp_version_min":  "1.12",
+    "version":  "2026.12.10.1",
+    "ksp_version_min":  "1.8",
     "ksp_version_max":  "1.12",
     "license":  "unknown",
     "depends":  [
