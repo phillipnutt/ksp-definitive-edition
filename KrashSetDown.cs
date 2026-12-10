@@ -1,7 +1,6 @@
 // Definitive Edition: in a KRASH landed or splashdown sim, the ship is set down gently.
 //
-// Phil, 2026-11-29: "this dumbass mod is launching me 12m in the air and dropping it,
-// breaking the ship when it lands".
+// Reported 2026-11-29: KRASH lifted the ship about 12 m and dropped it, breaking it on landing.
 //
 // KRASH (0.5.34.2) puts the ship at its drop height above the ground or sea, then lowers it
 // at about 1 m/s (KRASH.Hyperedit.LanderAttachment, copied from HyperEdit). Its teleport leaves
