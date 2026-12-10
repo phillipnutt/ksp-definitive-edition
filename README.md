@@ -5,11 +5,13 @@ A modpack for Kerbal Space Program 1.12.5 with both expansions (Making History a
 - about 90 mods chosen through CKAN, which pulls in what they need (about 120 mods in all);
 - a few mods installed by hand, listed below;
 - the pack's own folder, `GameData/zzz_DefinitiveEdition`: Module Manager patches, settings and the pack's small plugin,
-  DETweaks, whose source is this repository.
+  DETweaks, whose source is this repository;
+- one KRASH cost profile, `Flat_500`, in `GameData/KRASH/PluginData/KRASHCustom.cfg`.
 
 The pack's rule: **never edit another mod's files to change how it behaves.** Changes live in the pack's folder as
 Module Manager patches. The folder loads last (`zzz_`), so its patches have the final word and a CKAN update can't
-quietly undo them.
+quietly undo them. The one file outside it is the KRASH profile: KRASH only reads cost profiles from that file, which
+KRASH's download doesn't include (KRASH writes it when you save a profile of your own).
 
 Every mod and version is in [MODLIST.md](MODLIST.md).
 
@@ -39,7 +41,9 @@ Every mod and version is in [MODLIST.md](MODLIST.md).
    - [Blackrack's volumetric clouds](https://www.patreon.com/blackrack) v5 (paid), with the EVE and Scatterer builds
      that come with it. **Never install EVE through CKAN**: it would overwrite Blackrack's build.
 4. **This pack's folder.** Download the zip from this repository's Releases page and unzip it into your KSP folder.
-   It holds `GameData/zzz_DefinitiveEdition` with `Plugins/DETweaks.dll` already built.
+   It holds `GameData/zzz_DefinitiveEdition` with `Plugins/DETweaks.dll` already built, and KRASH's `Flat_500` cost
+   profile. If you've saved KRASH profiles of your own, back up `GameData/KRASH/PluginData/KRASHCustom.cfg` first:
+   unzipping replaces it.
 5. **Building DETweaks.dll yourself (optional).** The source is in this repository:
 
    ```
@@ -82,6 +86,14 @@ Every mod and version is in [MODLIST.md](MODLIST.md).
   dish's cone for their range (0.14 and 0.07 degrees).
 - `RemoteTech_UncrewedControl.cfg`: every part that can fly a ship with nobody aboard needs a RemoteTech connection,
   as stock probe cores do. Before, nine parts from ReStock+, Near Future, B9 and KAS flew with no connection.
+
+### KRASH cost profile (`GameData/KRASH/PluginData/KRASHCustom.cfg`)
+
+- `Flat_500`: every simulation costs a flat 500 funds, whatever the ship's size and however long it flies. Its max cost
+  is 1,000, so KRASH's "Limit max costs" box can never end a simulation. With the max at 500, the same as the setup
+  cost, ticking that box ended every simulation the moment it started.
+- To use it, click KRASH's toolbar button at the Space Center to open the KRASH Config Window, click `Flat_500` on the
+  left, then Accept. Each save keeps its own choice.
 
 ### Settings (`Settings/`)
 
