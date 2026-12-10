@@ -1,0 +1,381 @@
+{
+    "spec_version":  "v1.6",
+    "identifier":  "DefinitiveEdition",
+    "name":  "Definitive Edition",
+    "abstract":  "Phil\u0027s KSP 1.12.5 pack. Install from CKAN: File \u003e Install from .ckan. Hand-installed mods (Phil\u0027s mods, Phil\u0027s B9 Aerospace 1.12 update, Blackrack\u0027s volumetric clouds with EVE and Scatterer) are listed in MODLIST.md.",
+    "author":  "Phil Nutt",
+    "version":  "2026.12.01.1",
+    "ksp_version_min":  "1.12",
+    "ksp_version_max":  "1.12",
+    "license":  "unknown",
+    "depends":  [
+                    {
+                        "name":  "B9PartSwitch",
+                        "version":  "v2.21.0.4"
+                    },
+                    {
+                        "name":  "BetterBurnTime",
+                        "version":  "1.10"
+                    },
+                    {
+                        "name":  "BetterTimeWarpCont",
+                        "version":  "2.3.14.2"
+                    },
+                    {
+                        "name":  "Chatterer",
+                        "version":  "0.9.99"
+                    },
+                    {
+                        "name":  "ClickThroughBlocker",
+                        "version":  "1:2.1.10.23"
+                    },
+                    {
+                        "name":  "CommunityResourcePack",
+                        "version":  "v112.0.1"
+                    },
+                    {
+                        "name":  "CommunityTechTree",
+                        "version":  "1:3.4.5"
+                    },
+                    {
+                        "name":  "ConformalDecals",
+                        "version":  "0.4.2"
+                    },
+                    {
+                        "name":  "ContractConfigurator",
+                        "version":  "v2.14.0.0"
+                    },
+                    {
+                        "name":  "ContractConfigurator-AnomalySurveyor",
+                        "version":  "2.1.0"
+                    },
+                    {
+                        "name":  "ContractConfigurator-KerbinSpaceStation",
+                        "version":  "2:3.7.3.3"
+                    },
+                    {
+                        "name":  "ContractConfigurator-RemoteTech",
+                        "version":  "2.1.4"
+                    },
+                    {
+                        "name":  "ContractConfigurator-Tourism",
+                        "version":  "1.5.2"
+                    },
+                    {
+                        "name":  "ContractsWindowPlus",
+                        "version":  "9.4"
+                    },
+                    {
+                        "name":  "CryoEngines",
+                        "version":  "1:2.0.8"
+                    },
+                    {
+                        "name":  "CryoTanks",
+                        "version":  "1.6.7"
+                    },
+                    {
+                        "name":  "DeepFreeze",
+                        "version":  "V1.33.0.3"
+                    },
+                    {
+                        "name":  "Deferred",
+                        "version":  "1.3.5.0"
+                    },
+                    {
+                        "name":  "DE-IVAExtension",
+                        "version":  "v1.3.0"
+                    },
+                    {
+                        "name":  "DeployableEngines",
+                        "version":  "1.3.1"
+                    },
+                    {
+                        "name":  "DistantObject",
+                        "version":  "v2.2.1.8"
+                    },
+                    {
+                        "name":  "DockingPortAlignmentIndicator",
+                        "version":  "6.13.1.0"
+                    },
+                    {
+                        "name":  "DynamicBatteryStorage",
+                        "version":  "2:2.3.7.0"
+                    },
+                    {
+                        "name":  "EditorExtensionsRedux",
+                        "version":  "3.4.7"
+                    },
+                    {
+                        "name":  "Firefly",
+                        "version":  "1.0.6"
+                    },
+                    {
+                        "name":  "FirespitterCore",
+                        "version":  "v7.17"
+                    },
+                    {
+                        "name":  "FreeIva",
+                        "version":  "0.2.20.2"
+                    },
+                    {
+                        "name":  "HideEmptyTechNodes",
+                        "version":  "1.3.2"
+                    },
+                    {
+                        "name":  "KAS",
+                        "version":  "1.12"
+                    },
+                    {
+                        "name":  "KerbalAlarmClock",
+                        "version":  "1:3.14.2.7"
+                    },
+                    {
+                        "name":  "KerbalAtomics",
+                        "version":  "1:1.3.4"
+                    },
+                    {
+                        "name":  "KerbalChangelog",
+                        "version":  "v1.4.2"
+                    },
+                    {
+                        "name":  "KerbalEngineerRedux",
+                        "version":  "1.1.9.5"
+                    },
+                    {
+                        "name":  "Kerbalism",
+                        "version":  "3.44"
+                    },
+                    {
+                        "name":  "Kerbalism-Config-Default",
+                        "version":  "3.44"
+                    },
+                    {
+                        "name":  "KerbalismEngineFailures",
+                        "version":  "3.44"
+                    },
+                    {
+                        "name":  "Kerbalism-SystemHeat",
+                        "version":  "3.44"
+                    },
+                    {
+                        "name":  "KerbalJointReinforcementNext",
+                        "version":  "v4.2.28"
+                    },
+                    {
+                        "name":  "KerbalNRAP",
+                        "version":  "1.6.1.1"
+                    },
+                    {
+                        "name":  "KIS",
+                        "version":  "1.29"
+                    },
+                    {
+                        "name":  "KRASH",
+                        "version":  "0.5.34.2"
+                    },
+                    {
+                        "name":  "KSPBurst",
+                        "version":  "v1.7.4.11"
+                    },
+                    {
+                        "name":  "KSPWheel",
+                        "version":  "1:0.16.14.33"
+                    },
+                    {
+                        "name":  "MechJeb2",
+                        "version":  "2.15.4.0"
+                    },
+                    {
+                        "name":  "ModuleManager",
+                        "version":  "4.2.3"
+                    },
+                    {
+                        "name":  "NearFutureConstruction",
+                        "version":  "1.3.3"
+                    },
+                    {
+                        "name":  "NearFutureElectrical",
+                        "version":  "2.0.1"
+                    },
+                    {
+                        "name":  "NearFutureElectrical-Core",
+                        "version":  "2.0.1"
+                    },
+                    {
+                        "name":  "NearFutureElectrical-DecayingRTGs",
+                        "version":  "2.0.1"
+                    },
+                    {
+                        "name":  "NearFutureExploration",
+                        "version":  "1.1.3"
+                    },
+                    {
+                        "name":  "NearFutureLaunchVehicles",
+                        "version":  "2.2.2"
+                    },
+                    {
+                        "name":  "NearFuturePropulsion",
+                        "version":  "1.3.6"
+                    },
+                    {
+                        "name":  "NearFutureSolar",
+                        "version":  "1.3.3"
+                    },
+                    {
+                        "name":  "NearFutureSolar-Core",
+                        "version":  "1.3.3"
+                    },
+                    {
+                        "name":  "NearFutureSpacecraft",
+                        "version":  "1.4.6"
+                    },
+                    {
+                        "name":  "ParallaxContinued",
+                        "version":  "1.1.2"
+                    },
+                    {
+                        "name":  "ParallaxContinued-Planet-Textures",
+                        "version":  "1.0.3"
+                    },
+                    {
+                        "name":  "ParallaxContinued-Scatter-Textures",
+                        "version":  "1.1.1"
+                    },
+                    {
+                        "name":  "ParallaxContinued-Terrain-Textures",
+                        "version":  "1.1.1"
+                    },
+                    {
+                        "name":  "PlanetShine",
+                        "version":  "0.2.6.6"
+                    },
+                    {
+                        "name":  "ProbesBeforeCrew",
+                        "version":  "3.3.2"
+                    },
+                    {
+                        "name":  "RasterPropMonitor",
+                        "version":  "1:v1.1.0.1"
+                    },
+                    {
+                        "name":  "RealChute",
+                        "version":  "v1.4.10.1"
+                    },
+                    {
+                        "name":  "RealChuteForStock",
+                        "version":  "v1.4.10.1"
+                    },
+                    {
+                        "name":  "RealWindows",
+                        "version":  "1.2.0.0"
+                    },
+                    {
+                        "name":  "RemoteTech",
+                        "version":  "v1.9.12"
+                    },
+                    {
+                        "name":  "ReStock",
+                        "version":  "1.5.1"
+                    },
+                    {
+                        "name":  "ReStockPlus",
+                        "version":  "1.5.1"
+                    },
+                    {
+                        "name":  "Reviva",
+                        "version":  "1.0.2"
+                    },
+                    {
+                        "name":  "RocketSoundEnhancement-Config-Default",
+                        "version":  "1.3.1"
+                    },
+                    {
+                        "name":  "SCANsat",
+                        "version":  "v21.1"
+                    },
+                    {
+                        "name":  "SmokeScreen",
+                        "version":  "2.8.14.0"
+                    },
+                    {
+                        "name":  "SpaceDust",
+                        "version":  "0.5.5"
+                    },
+                    {
+                        "name":  "StationPartsExpansionRedux",
+                        "version":  "2.0.11"
+                    },
+                    {
+                        "name":  "StationPartsExpansionRedux-IVAs",
+                        "version":  "2.0.11"
+                    },
+                    {
+                        "name":  "StockWaterfallEffects",
+                        "version":  "0.8.0"
+                    },
+                    {
+                        "name":  "TarsierSpaceTechnologyWithGalaxies",
+                        "version":  "1:7.13"
+                    },
+                    {
+                        "name":  "ThroughTheEyesOfaKerbal",
+                        "version":  "2.0.4.5"
+                    },
+                    {
+                        "name":  "ToolbarController",
+                        "version":  "1:0.1.9.15"
+                    },
+                    {
+                        "name":  "TrackingStationAmbientlight",
+                        "version":  "0.3.4"
+                    },
+                    {
+                        "name":  "TrackingStationEvolved",
+                        "version":  "2:1.0.9.2"
+                    },
+                    {
+                        "name":  "Trajectories",
+                        "version":  "v2.4.5.6"
+                    },
+                    {
+                        "name":  "TransferWindowPlanner",
+                        "version":  "v1.8.0.0"
+                    },
+                    {
+                        "name":  "TUFX",
+                        "version":  "1.1.1"
+                    },
+                    {
+                        "name":  "TweakScale",
+                        "version":  "v2.4.8.9"
+                    },
+                    {
+                        "name":  "TweakScaleCompanion",
+                        "version":  "2026.3.21.4"
+                    },
+                    {
+                        "name":  "VesselView",
+                        "version":  "2:0.8.9"
+                    },
+                    {
+                        "name":  "VesselView-UI-RasterPropMonitor",
+                        "version":  "1:0.8.9"
+                    },
+                    {
+                        "name":  "Waterfall",
+                        "version":  "0.11.0"
+                    },
+                    {
+                        "name":  "WaterfallRestock",
+                        "version":  "0.2.3"
+                    },
+                    {
+                        "name":  "WaypointManager",
+                        "version":  "2.8.5.2"
+                    },
+                    {
+                        "name":  "ZTheme",
+                        "version":  "v1.2.2"
+                    }
+                ]
+}
