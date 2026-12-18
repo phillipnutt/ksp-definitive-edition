@@ -144,7 +144,7 @@ Chosen mods are in `DefinitiveEdition.ckan` (CKAN: File > Install from .ckan). *
 | Reviva | 1.0.2 |
 | *Rocket Sound Enhancement* | 0.9.13 |
 | Rocket Sound Enhancement - Default | 1.3.1 |
-| SCANsat | v21.1 |
+| SCANsat | v22.3 |
 | *Shabby* | 0.4.2 |
 | SmokeScreen - Extended FX Plugin | 2.8.14.0 |
 | Space Dust | 0.5.5 |
