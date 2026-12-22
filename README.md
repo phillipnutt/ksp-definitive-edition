@@ -72,6 +72,8 @@ Every mod and version is in [MODLIST.md](MODLIST.md).
   Other mods can read the routes (`RoutesApi`); Phil's Networks draws them.
 - A SCANsat scanner that Kerbalism pauses for drive space comes back on only once the ship's drives are half empty,
   and its part menu can stop it.
+- On a ship you aren't flying, Kerbalism switches a SCANsat scanner off for power only when the ship's batteries
+  actually ran dry, so high time warp no longer switches a well-powered scanner off and on with a note each time.
 - RemoteTech contracts count a body's coverage as a real probe would get it, so "Create a network for Minmus" can be
   offered (`Settings/CoverageProbe.cfg`).
 - In the Tracking Station, Contract Configurator's orbit buttons also show and hide the orbits of KSP's own contracts

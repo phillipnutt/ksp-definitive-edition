@@ -37,6 +37,7 @@
     <Compile Include="Accessors.cs" />
     <Compile Include="AdditiveAntennas.cs" />
     <Compile Include="ScannerPauses.cs" />
+    <Compile Include="ScannerPower.cs" />
     <Compile Include="FastestRoute.cs" />
     <Compile Include="CoverageProbe.cs" />
     <Compile Include="RoutesApi.cs" />
